@@ -263,6 +263,22 @@ svg .fo{animation:flk1 1.15s ease-in-out infinite}svg .fi{animation:flk2 .8s eas
 .tag.cnd{color:#fff;border-color:transparent}.tag.c-peak{background:var(--green)}.tag.c-rusty{background:#c27a00}.tag.c-fading{background:#c2570a}.tag.c-weakened{background:#b3261e}.tag.c-dormant{background:#5c6370}
 .card.cond .xpbar i{background:var(--xp)}.card.cond.c-fading .xpbar i{background:#e3a900}.card.cond.c-weakened .xpbar i,.card.cond.c-dormant .xpbar i{background:var(--red)}
 .card.due{border-color:var(--amber)}
+/* collapsible sections (Plan, Guide) */
+details.fold>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:center;cursor:pointer;list-style:none;min-height:44px}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary h2{margin:0;grid-column:1}
+details.fold>summary small{grid-column:1;margin-top:2px;line-height:1.3}
+details.fold>summary .chev{grid-column:2;grid-row:1/span 2;transition:transform .2s;color:var(--muted)}
+details.fold[open]>summary .chev{transform:rotate(180deg)}
+details.fold[open]>summary{margin-bottom:10px}
+details.fold>.foldb>:first-child{margin-top:0}
+/* Status: Lifts */
+.liftrow{width:100%;text-align:left;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:4px 10px;align-items:center;background:none;border:0;border-top:1px solid var(--line);padding:10px 2px;min-height:60px;color:var(--ink)}
+.liftrow .thumb{width:44px;height:44px;border-radius:8px;object-fit:cover;grid-row:1/span 2}
+.liftrow b{display:block;font-weight:700}.liftrow small{display:block;color:var(--muted);font-size:13px;line-height:1.3}
+.liftrow .sbar{grid-column:2/4}
+.liftrow .chev{transition:transform .2s;color:var(--muted)}.liftrow[aria-expanded=true] .chev{transform:rotate(180deg)}
+.liftdetail{padding:4px 2px 14px}.liftdetail .xpbar{margin:6px 0 4px}
 .trend{margin-top:12px}.trh{display:flex;justify-content:space-between;gap:8px;font-size:14px}.trend svg{width:100%;height:auto;margin-top:4px;background:var(--sunk);border-radius:10px}
 /* 30 Nov (release 2): player card, info chips, level-up */
 .pcard{display:grid;grid-template-columns:104px minmax(0,1fr);gap:14px;align-items:center;margin-top:10px;padding:14px;border-radius:16px;background:var(--surface);border:1px solid var(--line)}
@@ -515,7 +531,7 @@ const DLET={upper:'U',lower:'L',active:'A',push:'P',pull:'P',legs:'L',rest:'R'};
 
 /* ---------- state ---------- */
 const KEY='ulppl-log-v1';
-const APP_VER='hs-v14 (30 Nov 2026)';
+const APP_VER='hs-v15 (30 Nov 2026)';
 const iso=d=>{const z=new Date(d);return z.getFullYear()+'-'+String(z.getMonth()+1).padStart(2,'0')+'-'+String(z.getDate()).padStart(2,'0')};
 const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const monday=d=>{const z=new Date(d);z.setHours(0,0,0,0);z.setDate(z.getDate()-((z.getDay()+6)%7));return z};
@@ -523,7 +539,7 @@ let st;
 try{st=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){st=null}
 if(!st||typeof st!=='object')st={start:iso(monday(new Date())),logs:{},body:[],u:0};
 st.logs=st.logs||{};st.body=st.body||[];
-let ui={tab:'today',date:iso(new Date()),open:{},info:{}};
+let ui={tab:'today',date:iso(new Date()),open:{},info:{},lift:null,fold:(()=>{try{return JSON.parse(localStorage.getItem('hs-fold')||'{}')||{}}catch(e){return{}}})()};
 let saveT=null;
 let syncMsg='Saved on this phone';
 const save=k=>{const now=Date.now();st.u=now;
@@ -1166,23 +1182,69 @@ function today(){
 }
 
 /* ---------- render: week plan ---------- */
+
+/* ---------- collapsible sections and lift history (30 Nov 2026) ---------- */
+const CHEV='<svg class="chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+const foldOpen=id=>!!(ui.fold['*']||ui.fold[id]);
+const fold=(id,title,hint,body)=>`<details class="card fold" data-fold="${id}"${foldOpen(id)?' open':''}><summary><h2>${title}</h2>${hint?`<small class="note">${hint}</small>`:''}${CHEV}</summary><div class="foldb">${body}</div></details>`;
+document.addEventListener('toggle',e=>{const d=e.target;if(!d||!d.matches||!d.matches('details.fold'))return;const id=d.dataset.fold;if(d.open)ui.fold[id]=1;else delete ui.fold[id];try{localStorage.setItem('hs-fold',JSON.stringify(ui.fold))}catch(_){}},true);
+const TIMEX=new Set(['plank']);
+// every logged exercise (by the id actually performed, swaps keep their own history) with its sessions
+function liftHistory(){const m={};for(const d of Object.keys(st.logs).sort()){const sets=st.logs[d].sets||{};for(const ex in sets){if(!EX[ex])continue;const done=(sets[ex]||[]).filter(x=>x&&x.d&&(+x.r||+x.w));if(!done.length)continue;(m[ex]=m[ex]||[]).push({d,sets:done})}}return m}
+const liftHasW=h=>h.some(s=>s.sets.some(x=>+x.w>0));
+function liftPoint(ex,s,hasW){let top=s.sets[0];for(const x of s.sets){if(hasW){if((+x.w||0)>(+top.w||0)||((+x.w||0)===(+top.w||0)&&(+x.r||0)>(+top.r||0)))top=x}else if((+x.r||0)>(+top.r||0))top=x}
+ return{d:s.d,v:hasW?(+top.w||0):(+top.r||0),w:+top.w||0,r:+top.r||0}}
+const liftFmt=(ex,w,r,hasW)=>TIMEX.has(ex)?`${r} s`:hasW?`${+w} kg × ${r}`:`${r} reps`;
+// 0..1 progress of ONE session toward the checkpoint: average of the best n sets, each scored by reps and weight
+function cpScore(ex,sets){const c=CP[ex];if(!c)return null;const need=c.wbw?c.wbw*bodyKg():(c.w||0);
+ const sc=sets.map(x=>{const r=Math.min(1,(+x.r||0)/c.r);let w=1;if(c.wmax!=null){const a=+x.w||0;w=a<=c.wmax?1:c.wmax/a}else if(need>0)w=Math.min(1,(+x.w||0)/need);return r*w}).sort((a,b)=>b-a).slice(0,c.n);
+ return{pct:sc.reduce((a,b)=>a+b,0)/c.n,hit:sc.filter(v=>v>=.999).length,need}}
+function liftSvg(pts,ex,hasW,target){
+ if(pts.length<2)return '';const W=300,H=110,pd=12;const vals=pts.map(p=>p.v).concat(target?[target]:[]);const mn=Math.min(...vals),mx=Math.max(...vals),rg=(mx-mn)||1;
+ const t0=parse(pts[0].d).getTime(),t1=parse(pts[pts.length-1].d).getTime(),tr=(t1-t0)||1;
+ const xy=p=>[pd+(parse(p.d).getTime()-t0)/tr*(W-2*pd),H-pd-(p.v-mn)/rg*(H-2*pd)];
+ const path=pts.map((p,i)=>(i?'L':'M')+xy(p).map(n=>n.toFixed(1)).join(' ')).join(' ');
+ const ty=target?(H-pd-(target-mn)/rg*(H-2*pd)).toFixed(1):null;
+ const f=pts[0],l=pts[pts.length-1],unit=TIMEX.has(ex)?'s':hasW?'kg':'reps';
+ return `<div class="trend"><div class="trh"><b>${hasW?'Top weight':TIMEX.has(ex)?'Best hold':'Best reps'}</b><span>${f.v} to ${l.v} ${unit}</span></div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(EX[ex].n)} ${hasW?'top weight':'best reps'} from ${f.v} to ${l.v} ${unit} over ${pts.length} sessions">${target?`<line x1="${pd}" x2="${W-pd}" y1="${ty}" y2="${ty}" stroke="var(--xp)" stroke-width="1.5" stroke-dasharray="5 4"/>`:''}<path d="${path}" fill="none" stroke="var(--blue)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${pts.map((p,i)=>{const[x,y]=xy(p);return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${i===pts.length-1?4.5:3}" fill="${i===pts.length-1?'var(--blue)':'var(--surface)'}" stroke="var(--blue)" stroke-width="2"/>`}).join('')}</svg>${target?`<p class="note" style="margin:4px 0 0">Dashed line: checkpoint weight (${+target.toFixed(1)} kg).</p>`:''}</div>`}
+function liftDetail(ex,h,hasW){
+ const pts=h.map(s=>liftPoint(ex,s,hasW));const c=CP[ex],up=st.up&&st.up[ex];
+ const need=c&&c.w?c.w:(c&&c.wbw?c.wbw*bodyKg():0);
+ let out=pts.length>=2?liftSvg(pts,ex,hasW,hasW&&need>0?need:0):`<p class="note">Only one session logged so far. Log this lift on another day to see the trend.</p>`;
+ const rows=h.slice(-5).reverse().map(s=>`<tr><td>${esc(fmtD(s.d))}</td><td class="n">${s.sets.map(x=>esc(liftFmt(ex,x.w,x.r,hasW))).join(', ')}</td></tr>`).join('');
+ out+=`<table style="margin-top:10px"><thead><tr><th>Date</th><th>Sets (last 5 sessions)</th></tr></thead><tbody>${rows}</tbody></table>`;
+ if(up){out+=`<p class="note" style="margin-top:10px"><b>Upgraded</b> to ${esc(EX[up.to]?EX[up.to].n:up.to)} on ${esc(fmtD(up.at))}. Its own history starts fresh.</p>`}
+ else if(c){let best=null;for(const s of h){const sc=cpScore(ex,s.sets);if(!best||sc.pct>best.pct)best=sc}const pc=Math.round(best.pct*100);
+  out+=`<h3 style="margin-top:12px">Checkpoint</h3><p class="note" style="margin:0">${esc(c.t)}.</p><div class="xpbar" role="img" aria-label="${pc}% of the way to the checkpoint"><i style="width:${pc}%"></i></div>
+  <p class="note" style="margin:0">${pc>=100?'Reached. It unlocks the next level on your next session.':`${pc}% there. Best session so far: ${best.hit} of ${c.n} sets at target.`}</p>`}
+ else out+=`<p class="note" style="margin-top:10px">No fixed checkpoint for this lift. Use double progression: add the smallest weight step once every set reaches the top of its rep range.</p>`;
+ return out}
+function liftsCard(){
+ const H=liftHistory(),ks=Object.keys(H).sort((a,b)=>H[b][H[b].length-1].d<H[a][H[a].length-1].d?-1:1);
+ if(!ks.length)return `<div class="card"><h2>Lifts</h2><p class="empty">Tap Finish workout after logging sets and every lift gets its own trend and checkpoint bar here.</p></div>`;
+ return `<div class="card"><h2>Lifts</h2><p class="note">Tap a lift for its trend and how close you are to its next checkpoint.</p>${ks.map(ex=>{
+  const h=H[ex],hasW=liftHasW(h),pts=h.map(s=>liftPoint(ex,s,hasW)),last=pts[pts.length-1];
+  let bst=pts[0];for(const p of pts){if(p.v>bst.v||(p.v===bst.v&&p.r>bst.r))bst=p}
+  const c=CP[ex],up=st.up&&st.up[ex];let bar='';
+  if(c&&!up){let b=0;for(const s of h){const sc=cpScore(ex,s.sets);if(sc.pct>b)b=sc.pct}bar=`<span class="sbar" role="img" aria-label="${Math.round(b*100)}% to checkpoint"><i style="width:${Math.round(b*100)}%"></i></span>`}
+  const open=ui.lift===ex;
+  return `<button class="liftrow" data-act="liftsel" data-ex="${ex}" aria-expanded="${open}">${img(ex,0,'thumb','')}<span><b>${esc(EX[ex].n)}</b><small>Best ${esc(liftFmt(ex,bst.w,bst.r,hasW))} · last ${esc(fmtD(last.d))}${up?' · upgraded':c?'':''}</small></span>${CHEV}${bar}</button>${open?`<div class="liftdetail">${liftDetail(ex,h,hasW)}</div>`:''}`}).join('')}</div>`}
 function week(){
  const order=[1,2,3,4,5,6,0];
- let h=`<div class="wrap"><div class="card"><h2>Upper, Lower, rest, Push, Pull, Legs, rest</h2><p>Each muscle is trained twice a week with at least 72 hours between sessions that hit it hard. The mid-week rest day splits the five training days into a 2-day and a 3-day run.</p>
- <div class="scroll"><table class="stack"><thead><tr><th>Day</th><th>Session</th><th>Main work</th><th>Core and cardio</th></tr></thead><tbody>`;
- const names=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+ const names=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];let rows='';
  for(const d of order){const k=DOW[d],s=S[k];
   const main=s.lifts?planOf(k,iso(new Date())).lifts.map(l=>EX[l.ex].n+' '+l.sets+'×'+(l.lo===l.hi?l.lo:l.lo+'–'+l.hi)).join('; '):(k==='active'?'Mobility circuit':'Full rest');
   const cc=[s.core&&s.core.length?s.core.map(l=>EX[l.ex].n).join(', '):'',s.cardio?s.cardio.mins+' min '+(k==='active'?'zone 2':s.cardio.mode.toLowerCase()):''].filter(Boolean).join('. ');
-  h+=`<tr><td><span class="dot" style="--c:var(${s.c})"></span>${names[d]}</td><td><b>${esc(s.t)}</b></td><td>${esc(main)}</td><td>${esc(cc||'Steps and sleep')}</td></tr>`}
- h+=`</tbody></table></div></div>`;
+  rows+=`<tr><td><span class="dot" style="--c:var(${s.c})"></span>${names[d]}</td><td><b>${esc(s.t)}</b></td><td>${esc(main)}</td><td>${esc(cc||'Steps and sleep')}</td></tr>`}
+ let h=`<div class="wrap">${fold('p-week','Upper, Lower, rest, Push, Pull, Legs, rest','Your 7-day schedule',`<p>Each muscle is trained twice a week with at least 72 hours between sessions that hit it hard. The mid-week rest day splits the five training days into a 2-day and a 3-day run.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Day</th><th>Session</th><th>Main work</th><th>Core and cardio</th></tr></thead><tbody>${rows}</tbody></table></div>`)}`;
  const vol=[['Back (lats, mid back)',12],['Chest',9],['Quads',10],['Hamstrings',9],['Side delts',6],['Calves',6],['Biceps (direct)',5],['Triceps (direct)',5],['Rear delts (direct)',3],['Glutes (direct)',3]];
- h+=`<div class="card"><h2>Weekly hard sets per muscle</h2><p class="note">Build weeks. Glutes, biceps, triceps and front delts also get a lot of indirect work from squats, hinges, presses and pulls.</p>
+ h+=fold('p-vol','Weekly hard sets per muscle','Training volume in build weeks',`<p class="note">Build weeks. Glutes, biceps, triceps and front delts also get a lot of indirect work from squats, hinges, presses and pulls.</p>
  ${vol.map(([m,v])=>`<div style="display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 2.5em;gap:8px;align-items:center;margin:6px 0"><span>${m}</span><span style="height:12px;border-radius:6px;background:var(--sunk);overflow:hidden"><span style="display:block;height:100%;width:${v/14*100}%;background:var(--red)"></span></span><span style="text-align:right;font-variant-numeric:tabular-nums">${v}</span></div>`).join('')}
- <p class="note">Around 10 sets per muscle per week is the evidence-backed starting point. Raise it later only for muscles that stop progressing.</p></div>`;
- h+=`<div class="card"><h2>Progression checkpoints</h2><p>Swap an exercise only when you meet its checkpoint. Review these in each deload week.</p><table class="stack"><thead><tr><th>Now</th><th>Upgrade to</th><th>When</th></tr></thead><tbody>
+ <p class="note">Around 10 sets per muscle per week is the evidence-backed starting point. Raise it later only for muscles that stop progressing.</p>`);
+ h+=fold('p-check','Progression checkpoints','When to upgrade an exercise',`<p>Swap an exercise only when you meet its checkpoint. Review these in each deload week.</p><table class="stack"><thead><tr><th>Now</th><th>Upgrade to</th><th>When</th></tr></thead><tbody>
  ${Object.keys(CHECK).map(k=>`<tr><td>${esc(EX[k].n)}</td><td>${esc(EX[EX[k].prog].n)}</td><td>${esc(CHECK[k])}</td></tr>`).join('')}
- <tr><td>Thursday zone 2 cardio</td><td>Bike intervals</td><td>From week 9, once a week, never the day before a leg session.</td></tr></tbody></table></div></div>`;
+ <tr><td>Thursday zone 2 cardio</td><td>Bike intervals</td><td>From week 9, once a week, never the day before a leg session.</td></tr></tbody></table>`)+`</div>`;
  return h;
 }
 
@@ -1212,9 +1274,7 @@ function progress(){
    h+=`<tr><td>${esc(fmtD(d))}</td><td><span class="dot" style="--c:var(${S[lg.day||DOW[parse(d).getDay()]].c})"></span>${esc(S[lg.day||DOW[parse(d).getDay()]].t)}</td><td class="n">${n}</td><td class="n">${Math.round(v).toLocaleString()}</td></tr>`}
   h+=`</tbody></table></div>`}
  h+=`</div>`;
- const best={};for(const d in st.logs)for(const ex in st.logs[d].sets||{})for(const x of st.logs[d].sets[ex])if(x.d&&+x.w){const b=best[ex];if(!b||+x.w>b.w||(+x.w===b.w&&+x.r>b.r))best[ex]={w:+x.w,r:+x.r,d}}
- const bk=Object.keys(best);
- h+=`<div class="card"><h2>Best sets</h2>${bk.length?`<table><thead><tr><th>Exercise</th><th>Best</th><th>Date</th></tr></thead><tbody>${bk.map(k=>`<tr><td>${esc(EX[k]?EX[k].n:k)}</td><td class="n">${esc(best[k].w)} kg × ${esc(best[k].r)}</td><td class="n">${esc(fmtD(best[k].d))}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Your heaviest set for each lift shows up here.</p>'}</div>`;
+ h+=liftsCard();
  const body=[...st.body].sort((a,b)=>a.d<b.d?1:-1);
  h+=`<div class="card"><h2>Body check-in</h2><p class="note">Weigh in on the same morning each week, after the toilet, before food. Measure the waist at the belly button. Recomposition shows up as a shrinking waist while weight stays fairly steady.</p>
  <form id="bodyf" class="row2"><div class="field"><label for="bd">Date</label><input id="bd" type="date" value="${iso(new Date())}" required></div><div class="field"><label for="bw">Weight (kg)</label><input id="bw" inputmode="decimal"></div><div class="field"><label for="bwa">Waist (cm)</label><input id="bwa" inputmode="decimal"></div><button class="btn" type="submit">Save check-in</button></form>
@@ -1226,10 +1286,9 @@ function progress(){
 /* ---------- render: guide ---------- */
 function bgCard(){
  const perm=('Notification' in window)?Notification.permission:'unsupported';
- return `<div class="card"><h2>Rest timer alerts</h2>
- <p class="note">While you rest, the app shows <b>Resting until 7:42 PM</b> in the notification bar and <b>Rest over</b> when it ends, with sound and vibration. Android pauses web apps shortly after you leave them, so if you stay away from the app for a long time the alert can arrive late. Keep this app open in recent apps and do not swipe it away.</p>
+ return fold('g-rest','Rest timer alerts','Notifications and the native timer',`<p class="note">While you rest, the app shows <b>Resting until 7:42 PM</b> in the notification bar and <b>Rest over</b> when it ends, with sound and vibration. Android pauses web apps shortly after you leave them, so if you stay away from the app for a long time the alert can arrive late. Keep this app open in recent apps and do not swipe it away.</p>
  <div class="row2"><button class="btn${perm==='granted'?' ghost':''}" data-act="nenable" ${perm==='granted'||perm==='unsupported'?'disabled':''}>${perm==='granted'?'Notifications are on':perm==='denied'?'Blocked: allow in phone settings':'Turn on notifications'}</button><button class="btn ghost" data-act="bgtest">20 s test</button></div>
- <p class="note">Test: tap 20 s test, switch to another app, wait 25 seconds, and see if the alert arrives.</p>${nativeCard()}</div>`}
+ <p class="note">Test: tap 20 s test, switch to another app, wait 25 seconds, and see if the alert arrives.</p>${nativeCard()}`)}
 function nativeCard(){
  if(!twa2())return `<h3>Native timer</h3><p class="note">The latest Hunter System Android app adds a live countdown in the notification bar and a loud alarm that plays over music. This copy of the app does not have it yet.</p>`;
  const on=nativeOn();
@@ -1238,42 +1297,42 @@ function nativeCard(){
  ${ui.nAsk?`<p class="note"><b>Did you see the countdown in the notification bar and hear the beeps when it ended?</b></p><div class="row2"><button class="btn" data-act="nyes">Yes, it worked</button><button class="btn ghost" data-act="nno">No</button></div>`:''}`}
 function guide(){
  return `<div class="wrap">
- <div class="card"><h2>How to run every set</h2><ol>
+ ${fold('g-run','How to run every set','Reps in reserve, progression, tempo, rest',`<ol>
  <li><b>Reps in reserve.</b> "2 in reserve" means stop when you could still do 2 more clean reps. Muscle growth improves as sets end closer to failure, but beginners misjudge it, so main lifts stay at 2 and isolation lifts at 1.</li>
  <li><b>Double progression.</b> Pick a weight that lets you reach the bottom of the rep range. When every set reaches the top of the range with clean form, add the smallest step next time (dumbbells +1–2.5 kg, machines one plate, barbell +2.5 kg) and build the reps back up. The app flags lifts that are ready.</li>
  <li><b>Tempo.</b> Lower for 2–3 seconds, no bouncing, full range of motion.</li>
  <li><b>Rest.</b> 2–2.5 min on big lifts, 60–90 s on small ones. Tap the tick after a set and the timer starts.</li>
- <li><b>If a set fails early</b>, finish your sets with 2.5 kg less rather than cutting range of motion.</li></ol></div>
- <div class="card"><h2>Programme phases</h2><ul><li><b>Build weeks:</b> full plan, add weight as you earn it. In your first week on this plan, use the first set of each new exercise to find a weight that leaves about 2–3 reps in reserve.</li><li><b>Deload every 9th week:</b> half the sets at about 90% of the weight. Then repeat: 8 build weeks, 1 deload.</li></ul>
+ <li><b>If a set fails early</b>, finish your sets with 2.5 kg less rather than cutting range of motion.</li></ol>`)}
+ ${fold('g-phase','Programme phases','Build and deload weeks, start date',`<ul><li><b>Build weeks:</b> full plan, add weight as you earn it. In your first week on this plan, use the first set of each new exercise to find a weight that leaves about 2–3 reps in reserve.</li><li><b>Deload every 9th week:</b> half the sets at about 90% of the weight. Then repeat: 8 build weeks, 1 deload.</li></ul>
  <label style="display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start;margin:12px 0;font-size:15px"><input type="checkbox" id="rampt" ${st.ramp?'checked':''} style="width:24px;height:24px;margin-top:2px"><span><b>I'm brand new to the gym.</b> Add 2 easier weeks at the start (one set fewer, about 3 reps in reserve) while muscles get used to training. Leave this off if you have already been training for 3 weeks or more.</span></label>
- <div class="field" style="max-width:260px"><label for="startd">Programme start date</label><input id="startd" type="date" value="${esc(st.start)}"></div><p class="note">Week numbers count from the Monday of this date.</p></div>
- <div class="card"><h2>Sound effects</h2><p class="note">System sounds for sets, cleared exercises, PRs, quests, level ups and rank ups, plus the rest-timer alarm. Saved on this phone.</p><div class="seg" role="group" aria-label="Sound effects"><button data-act="sfx" aria-pressed="${Sfx.on()}">${Sfx.on()?'On':'Off'}</button><button data-act="sfxtest">Test</button></div><label class="volrow" for="sfxvol">Volume <input type="range" id="sfxvol" min="0.1" max="1" step="0.1" value="${Sfx.vol()}"></label></div>
+ <div class="field" style="max-width:260px"><label for="startd">Programme start date</label><input id="startd" type="date" value="${esc(st.start)}"></div><p class="note">Week numbers count from the Monday of this date.</p>`)}
+ ${fold('g-sfx','Sound effects','Sounds for sets, PRs and level ups',`<p class="note">System sounds for sets, cleared exercises, PRs, quests, level ups and rank ups, plus the rest-timer alarm. Saved on this phone.</p><div class="seg" role="group" aria-label="Sound effects"><button data-act="sfx" aria-pressed="${Sfx.on()}">${Sfx.on()?'On':'Off'}</button><button data-act="sfxtest">Test</button></div><label class="volrow" for="sfxvol">Volume <input type="range" id="sfxvol" min="0.1" max="1" step="0.1" value="${Sfx.vol()}"></label>`)}
 ${bgCard()}
- <div class="card"><h2>Workout flow</h2><p class="note">When you finish the last set of an exercise, the next one opens by itself.</p><div class="seg" role="group" aria-label="Auto-open next exercise"><button data-act="autonext" aria-pressed="${!st.noNext}">Auto-open next: ${st.noNext?'Off':'On'}</button></div></div>
- <div class="card"><h2>Appearance</h2><p class="note">Auto follows your phone's theme. Your choice is saved for you only.</p><div class="seg" role="group" aria-label="Theme">${['auto','light','dark'].map(k=>`<button data-act="setmode" data-m="${k}" aria-pressed="${(st.mode||'auto')===k}">${MODES[k].n}</button>`).join('')}</div></div>
- <div class="card"><h2>Cardio and belly fat</h2><ul>
+ ${fold('g-flow','Workout flow','Auto-open the next exercise',`<p class="note">When you finish the last set of an exercise, the next one opens by itself.</p><div class="seg" role="group" aria-label="Auto-open next exercise"><button data-act="autonext" aria-pressed="${!st.noNext}">Auto-open next: ${st.noNext?'Off':'On'}</button></div>`)}
+ ${fold('g-app','Appearance','Light, dark or follow the phone',`<p class="note">Auto follows your phone's theme. Your choice is saved for you only.</p><div class="seg" role="group" aria-label="Theme">${['auto','light','dark'].map(k=>`<button data-act="setmode" data-m="${k}" aria-pressed="${(st.mode||'auto')===k}">${MODES[k].n}</button>`).join('')}</div>`)}
+ ${fold('g-cardio','Cardio and belly fat','What the evidence says, weekly target',`<ul>
  <li>Fat comes off the whole body through a calorie deficit; ab exercises do not target belly fat. Moderate or vigorous aerobic training has shown the strongest effect on deep (visceral) belly fat.</li>
  <li>Weekly target: about 150 minutes of moderate activity, matching WHO guidance. Here that is 3 short zone 2 sessions after lifting, a 30–40 min recovery session on Wednesday, plus daily steps.</li>
  <li>Lift first, cardio after. Combined training does not reduce muscle growth overall; cycling and walking interfere even less than running, so they are the defaults here.</li>
- <li>Steps: build toward 7,000–10,000 a day, adding about 1,000 at a time.</li></ul></div>
- <div class="card"><h2>Outside the gym</h2><ul><li><b>Protein:</b> about 1.6 g per kg of body weight a day. Benefits flatten out above that.</li><li><b>Calories:</b> a small deficit (roughly 300–500 kcal a day) lets you lose fat while still building muscle as a beginner. Larger deficits cost muscle and energy.</li><li><b>Sleep:</b> 7–9 hours.</li><li><b>Missed a day?</b> Do not double up. Do the missed session on the next day using the swap menu, and let the following rest day absorb it.</li></ul></div>
- <div class="card"><h2>Profile</h2><div class="field"><label for="hname">Shown on your status window</label><input id="hname" value="${esc(st.name||'')}" placeholder="Hunter" maxlength="24"></div>
+ <li>Steps: build toward 7,000–10,000 a day, adding about 1,000 at a time.</li></ul>`)}
+ ${fold('g-out','Outside the gym','Protein, calories, sleep, missed days',`<ul><li><b>Protein:</b> about 1.6 g per kg of body weight a day. Benefits flatten out above that.</li><li><b>Calories:</b> a small deficit (roughly 300–500 kcal a day) lets you lose fat while still building muscle as a beginner. Larger deficits cost muscle and energy.</li><li><b>Sleep:</b> 7–9 hours.</li><li><b>Missed a day?</b> Do not double up. Do the missed session on the next day using the swap menu, and let the following rest day absorb it.</li></ul>`)}
+ ${fold('g-prof','Profile','Name, photo and avatar',`<div class="field"><label for="hname">Shown on your status window</label><input id="hname" value="${esc(st.name||'')}" placeholder="Hunter" maxlength="24"></div>
  <div style="display:flex;gap:14px;align-items:center;margin-top:8px">${avatar(84,game(),frameOf(game()))}<div class="row2" style="flex:1"><label class="btn ghost" style="display:grid;place-items:center;cursor:pointer">${st.photo?'Change photo':'Add profile photo'}<input type="file" id="photoin" accept="image/*" style="position:absolute;opacity:0;width:1px;height:1px"></label>${st.photo?'<button class="btn ghost" data-act="photodel">Remove photo</button>':''}</div></div><p class="note">The photo stays on your phone and in your own Drive backup.</p>
  <h3>Avatar</h3><p class="note">Your hunter evolves with every rank. Pick a style, or use your photo.</p>
  <div class="seg" role="group" aria-label="Avatar style">${[['m','Hunter'],['f','Huntress'],['photo','My photo']].map(([k,n])=>`<button data-act="setav" data-v="${k}" aria-pressed="${(st.av||'m')===k}" ${k==='photo'&&!st.photo?'disabled':''}>${n}</button>`).join('')}</div>
  <p class="note" style="margin-top:12px">${avCount()?`${avCount()} of 6 hunter portraits on this phone. They are kept only here and in your private Drive backup.`:'No hunter portraits on this phone yet. Import your avatar pack once; Drive then copies it to your other devices.'}</p>
- <div class="row2"><label class="btn ghost" style="display:grid;place-items:center;cursor:pointer">${avCount()?'Replace avatar pack':'Import avatar pack'}<input type="file" id="avpackin" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label>${avCount()?'<button class="btn ghost" data-act="avdel">Remove from this phone</button>':''}</div></div>
- <div class="card"><h2>Backup and sync</h2><p class="note">Your log is saved on this phone. Connect Google Drive to back it up to a private app folder in your own Drive (only this app can see it). Connect once: after that every change backs up by itself, and the app quietly renews Google sign-in when you open it. On a new phone, connect the same Google account to restore everything.</p>
+ <div class="row2"><label class="btn ghost" style="display:grid;place-items:center;cursor:pointer">${avCount()?'Replace avatar pack':'Import avatar pack'}<input type="file" id="avpackin" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label>${avCount()?'<button class="btn ghost" data-act="avdel">Remove from this phone</button>':''}</div>`)}
+ ${fold('g-bak','Backup and sync','Google Drive and backup file',`<p class="note">Your log is saved on this phone. Connect Google Drive to back it up to a private app folder in your own Drive (only this app can see it). Connect once: after that every change backs up by itself, and the app quietly renews Google sign-in when you open it. On a new phone, connect the same Google account to restore everything.</p>
  <p><b id="drivestat">${esc(Drive.status())}</b></p>
  <div class="row2"><button class="btn" data-act="gsync">${localStorage.getItem('hs-gconn')==='1'?(Drive.hasVis()?(Drive.ok()?'Back up now':'Reconnect'):'Allow Claude summary (one tap)'):'Connect Google Drive'}</button>${localStorage.getItem('hs-gconn')==='1'?'<button class="btn ghost" data-act="gout">Disconnect</button>':''}</div>
  <h3>Backup file</h3><p class="note">Works without Google. Opens a small window with three ways to save: share as a file, download, or copy as text. Load it back later with Load backup file.</p>
  <div class="row2"><button class="btn ghost" data-act="fileout">Save backup file</button><label class="btn ghost" style="display:grid;place-items:center;cursor:pointer">Load backup file<input type="file" id="filein" accept="application/json,.json,.txt,text/plain" style="position:absolute;opacity:0;width:1px;height:1px"></label></div>
  <h3>Move data from the Claude version</h3><p class="note">In the Claude version open How it works, tap Copy my data, then paste it here. It merges with what is already here.</p>
- <div class="field"><label for="io">Backup text</label><textarea id="io" rows="3" placeholder="Paste backup text here"></textarea></div><div class="row2"><button class="btn ghost" data-act="import">Merge pasted data</button><button class="btn ghost" data-act="export">Copy my data</button></div><p class="note" id="iomsg"></p></div>
- <div class="card"><h2>Notes for Claude</h2><p class="note">Write anything you want me to look at: a problem, a lift that feels stuck, an idea. It syncs with your Drive summary, so I can read it next session.</p>
+ <div class="field"><label for="io">Backup text</label><textarea id="io" rows="3" placeholder="Paste backup text here"></textarea></div><div class="row2"><button class="btn ghost" data-act="import">Merge pasted data</button><button class="btn ghost" data-act="export">Copy my data</button></div><p class="note" id="iomsg"></p>`)}
+ ${fold('g-note','Notes for Claude','Leave a note for the next session',`<p class="note">Write anything you want me to look at: a problem, a lift that feels stuck, an idea. It syncs with your Drive summary, so I can read it next session.</p>
  <div class="field"><label for="notein">Your note</label><textarea id="notein" rows="3" maxlength="500" placeholder="For example: leg press felt too easy on Saturday"></textarea></div><button class="btn" data-act="noteadd">Save note</button>
- ${(st.notes||[]).map(n=>`<div class="notei"><span>${esc(n.x)}<small class="note"> ${esc(new Date(n.t).toLocaleDateString())}</small></span><button class="btn ghost" style="min-height:36px" data-act="notedel" data-t="${n.t}">Remove</button></div>`).join('')}</div>
- <div class="card"><h2>Sources</h2><ul style="font-size:15px">
+ ${(st.notes||[]).map(n=>`<div class="notei"><span>${esc(n.x)}<small class="note"> ${esc(new Date(n.t).toLocaleDateString())}</small></span><button class="btn ghost" style="min-height:36px" data-act="notedel" data-t="${n.t}">Remove</button></div>`).join('')}`)}
+ ${fold('g-src','Sources','Studies and credits',`<ul style="font-size:15px">
  <li><a href="https://pubmed.ncbi.nlm.nih.gov/27102172/">Schoenfeld et al. 2016, training frequency and hypertrophy</a></li>
  <li><a href="https://biolayne.com/reps/issue-31/the-king-of-volume-metas/">Krieger on weekly set volume (10+ sets per muscle)</a></li>
  <li><a href="https://www.frontiersin.org/articles/10.3389/fspor.2024.1429789/full">Singer et al. 2024, rest intervals</a></li>
@@ -1283,7 +1342,8 @@ ${bgCard()}
  <li><a href="https://pubmed.ncbi.nlm.nih.gov/23409182/">Vissers et al. 2013, exercise and visceral fat</a></li>
  <li><a href="https://pubmed.ncbi.nlm.nih.gov/28698222/">Morton et al. 2018, protein intake</a></li>
  <li><a href="https://pmc.ncbi.nlm.nih.gov/articles/7719906/">WHO 2020 physical activity guidelines</a></li>
- <li>Exercise photos: <a href="https://github.com/yuhonas/free-exercise-db">free-exercise-db</a>, public domain.</li><li>Ranks, quests and stats are an original fan-inspired RPG layer; no characters, names or artwork from any series are used.</li></ul><p class="note">App version ${APP_VER}</p></div></div>`;
+ <li>Exercise photos: <a href="https://github.com/yuhonas/free-exercise-db">free-exercise-db</a>, public domain.</li><li>Ranks, quests and stats are an original fan-inspired RPG layer; no characters, names or artwork from any series are used.</li></ul>`)}
+ <p class="note" style="margin-top:14px">App version ${APP_VER}</p></div>`;
 }
 
 /* ---------- main render ---------- */
@@ -1363,6 +1423,7 @@ document.addEventListener('click',e=>{
  if(a==='t+15'){tEnd+=15000;tTotal+=15;if(!tInt){tEl.classList.remove('end');tInt=setInterval(tick,250)}tick();schedAlerts();return}
  if(a==='t-15'){tEnd-=15000;tick();if(tInt)schedAlerts();return}
  if(a==='tskip'){clearInterval(tInt);tInt=null;tEl.classList.remove('on','end');nClear();if(nativeOn())nativeCall('stop');return}
+ if(a==='liftsel'){ui.lift=ui.lift===b.dataset.ex?null:b.dataset.ex;render();return}
  if(a==='delbody'){st.body=st.body.filter(x=>x.d!==b.dataset.d);save('meta');render();return}
  if(a==='export'){const t=JSON.stringify(st);const io=document.getElementById('io');io.value=t;const m=document.getElementById('iomsg');
   (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>m.textContent='Copied. Paste it somewhere safe.',()=>{io.select();m.textContent='Select the text in the box and copy it.'});return}
