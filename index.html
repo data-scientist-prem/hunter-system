@@ -146,7 +146,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .bnav button[aria-selected=true]{color:var(--sys)}
 .rank{display:inline-grid;place-items:center;min-width:34px;height:34px;padding:0 6px;border-radius:8px;font-family:var(--disp);font-weight:700;font-size:20px;color:#04121f;background:var(--rc);box-shadow:0 0 12px color-mix(in srgb,var(--rc) 60%,transparent)}
 .statwin{background:linear-gradient(180deg,var(--glow),transparent 60%),var(--surface);border:1px solid color-mix(in srgb,var(--sys) 55%,transparent);border-radius:12px;padding:16px;margin-top:14px;box-shadow:0 0 24px var(--glow)}
-.statwin .top2{display:flex;gap:14px;align-items:center}
+.statwin .top2{display:flex;gap:26px;align-items:center}.statwin .top2>span:first-child{flex:none;padding:6px 0 6px 6px}.statwin .top2>div{min-width:0}.statwin .top2 h2{overflow-wrap:anywhere}
 .statwin .rank{min-width:64px;height:64px;font-size:40px;border-radius:12px}
 .statrow{display:grid;grid-template-columns:3.2em minmax(0,1fr) 2.6em;gap:10px;align-items:center;margin:8px 0;font-weight:600}
 .statrow .k{font-family:var(--disp);font-size:18px;color:var(--sys)}
@@ -531,7 +531,7 @@ const DLET={upper:'U',lower:'L',active:'A',push:'P',pull:'P',legs:'L',rest:'R'};
 
 /* ---------- state ---------- */
 const KEY='ulppl-log-v1';
-const APP_VER='hs-v15 (30 Nov 2026)';
+const APP_VER='hs-v16 (30 Nov 2026)';
 const iso=d=>{const z=new Date(d);return z.getFullYear()+'-'+String(z.getMonth()+1).padStart(2,'0')+'-'+String(z.getDate()).padStart(2,'0')};
 const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const monday=d=>{const z=new Date(d);z.setHours(0,0,0,0);z.setDate(z.getDate()-((z.getDay()+6)%7));return z};
