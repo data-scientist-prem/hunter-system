@@ -514,7 +514,7 @@ const DLET={upper:'U',lower:'L',active:'A',push:'P',pull:'P',legs:'L',rest:'R'};
 
 /* ---------- state ---------- */
 const KEY='ulppl-log-v1';
-const APP_VER='hs-v11 (30 Nov 2026)';
+const APP_VER='hs-v12 (30 Nov 2026)';
 const iso=d=>{const z=new Date(d);return z.getFullYear()+'-'+String(z.getMonth()+1).padStart(2,'0')+'-'+String(z.getDate()).padStart(2,'0')};
 const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const monday=d=>{const z=new Date(d);z.setHours(0,0,0,0);z.setDate(z.getDate()-((z.getDay()+6)%7));return z};
@@ -1228,7 +1228,13 @@ function bgCard(){
  return `<div class="card"><h2>Rest timer alerts</h2>
  <p class="note">While you rest, the app shows <b>Resting until 7:42 PM</b> in the notification bar and <b>Rest over</b> when it ends, with sound and vibration. Android pauses web apps shortly after you leave them, so if you stay away from the app for a long time the alert can arrive late. Keep this app open in recent apps and do not swipe it away.</p>
  <div class="row2"><button class="btn${perm==='granted'?' ghost':''}" data-act="nenable" ${perm==='granted'||perm==='unsupported'?'disabled':''}>${perm==='granted'?'Notifications are on':perm==='denied'?'Blocked: allow in phone settings':'Turn on notifications'}</button><button class="btn ghost" data-act="bgtest">20 s test</button></div>
- <p class="note">Test: tap 20 s test, switch to another app, wait 25 seconds, and see if the alert arrives.</p></div>`}
+ <p class="note">Test: tap 20 s test, switch to another app, wait 25 seconds, and see if the alert arrives.</p>${nativeCard()}</div>`}
+function nativeCard(){
+ if(!twa2())return `<h3>Native timer</h3><p class="note">The latest Hunter System Android app adds a live countdown in the notification bar and a loud alarm that plays over music. This copy of the app does not have it yet.</p>`;
+ const on=nativeOn();
+ return `<h3>Native timer (Android app)</h3><p class="note">A live countdown in the notification bar while you rest, and a loud beep on the <b>alarm volume</b> when it ends, even with music playing. If it is too quiet, raise the alarm volume in your phone settings. Status: <b>${on?'On':'Not checked yet'}</b>.</p>
+ <div class="row2"><button class="btn${on?' ghost':''}" data-act="ntest">Test native timer (10 s)</button>${on?'<button class="btn ghost" data-act="noff">Turn off</button>':''}</div>
+ ${ui.nAsk?`<p class="note"><b>Did you see the countdown in the notification bar and hear the beeps when it ended?</b></p><div class="row2"><button class="btn" data-act="nyes">Yes, it worked</button><button class="btn ghost" data-act="nno">No</button></div>`:''}`}
 function guide(){
  return `<div class="wrap">
  <div class="card"><h2>How to run every set</h2><ol>
@@ -1298,13 +1304,20 @@ const nOK=()=>'Notification' in window&&Notification.permission==='granted';
 async function nShow(title,opt){try{const r=await navigator.serviceWorker.ready;await r.showNotification(title,Object.assign({icon:'icon-192.png',badge:'icon-192.png',tag:'hs-rest',lang:'en'},opt||{}))}catch(e){}}
 async function nClear(){try{const r=await navigator.serviceWorker.ready;(await r.getNotifications({tag:'hs-rest'})).forEach(n=>n.close())}catch(e){}}
 const clk=ms=>new Date(ms).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
-function schedAlerts(){const left=Math.max(0,Math.round((tEnd-Date.now())/1000));
+/* native rest timer (Android app v1.1+): the page asks the app through an intent:// link (needs a tap, so it is sent from the tap handlers only). The app shows a live countdown in the notification bar and rings a loud alarm. Opening the app with #twa2 marks this phone as having the new app. */
+const NATIVE_PKG='io.github.data_scientist_prem.hunter';
+try{if(/(^|[#&])twa2(&|$)/.test(location.hash))localStorage.setItem('hs-twa2','1')}catch(e){}
+const twa2=()=>{try{return localStorage.getItem('hs-twa2')==='1'}catch(e){return false}};
+const nativeOn=()=>{try{return twa2()&&localStorage.getItem('hs-native')==='1'}catch(e){return false}};
+function nativeCall(path){const u='intent://timer/'+path+'#Intent;scheme=hunter;package='+NATIVE_PKG+';end';if(window.__nativeLog){window.__nativeLog.push(path);return}try{location.href=u}catch(e){}}
+function schedAlerts(fromVis){const left=Math.max(0,Math.round((tEnd-Date.now())/1000));
+ if(nativeOn()){if(!fromVis&&left>0)nativeCall('start?sec='+left+'&label='+encodeURIComponent(tLabel));return}
  if(nOK())nShow('Resting: '+tLabel,{body:'Next set at '+clk(tEnd)+'. Tap to open.',silent:true,timestamp:tEnd});
 }
-function restEnded(){if(document.hidden&&nOK())nShow('Rest over',{body:tLabel+': next set. Tap to open.',vibrate:[600,200,600,200,600,200,600,200,600],requireInteraction:true,renotify:true,silent:false});else nClear()}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)nClear();else if(tInt)schedAlerts()});
+function restEnded(){if(nativeOn())return;if(document.hidden&&nOK())nShow('Rest over',{body:tLabel+': next set. Tap to open.',vibrate:[600,200,600,200,600,200,600,200,600],requireInteraction:true,renotify:true,silent:false});else nClear()}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)nClear();else if(tInt)schedAlerts(true)});
 function tick(){const left=Math.max(0,Math.round((tEnd-Date.now())/1000));tNum.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');tBar.style.width=(tTotal?left/tTotal*100:0)+'%';
- if(left<=0){clearInterval(tInt);tInt=null;tEl.classList.add('end');tLbl.textContent='Rest over. Next set.';beep();restEnded();setTimeout(()=>{if(!tInt)tEl.classList.remove('on','end')},6000)}}
+ if(left<=0){clearInterval(tInt);tInt=null;tEl.classList.add('end');tLbl.textContent='Rest over. Next set.';if(!nativeOn())beep();restEnded();setTimeout(()=>{if(!tInt)tEl.classList.remove('on','end')},6000)}}
 function startTimer(sec,label){if(!sec)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume&&actx.resume()}catch(e){}tTotal=sec;tEnd=Date.now()+sec*1000;tLabel=label;tLbl.textContent='Rest after '+label;tEl.classList.remove('end');tEl.classList.add('on');tEl.style.setProperty('--day',getComputedStyle(document.querySelector('.hero')||document.body).getPropertyValue('--day'));clearInterval(tInt);tInt=setInterval(tick,250);tick();schedAlerts()}
 
 /* ---------- events ---------- */
@@ -1348,7 +1361,7 @@ document.addEventListener('click',e=>{
  if(a==='finish'){const before=game(),lg=logOf(ui.date);lg.done=!lg.done;lg.at=Date.now();save(ui.date);render();if(lg.done){scrollTo({top:0});celebrate(ui.date,before);Drive.auto(true)}return}
  if(a==='t+15'){tEnd+=15000;tTotal+=15;if(!tInt){tEl.classList.remove('end');tInt=setInterval(tick,250)}tick();schedAlerts();return}
  if(a==='t-15'){tEnd-=15000;tick();if(tInt)schedAlerts();return}
- if(a==='tskip'){clearInterval(tInt);tInt=null;tEl.classList.remove('on','end');nClear();return}
+ if(a==='tskip'){clearInterval(tInt);tInt=null;tEl.classList.remove('on','end');nClear();if(nativeOn())nativeCall('stop');return}
  if(a==='delbody'){st.body=st.body.filter(x=>x.d!==b.dataset.d);save('meta');render();return}
  if(a==='export'){const t=JSON.stringify(st);const io=document.getElementById('io');io.value=t;const m=document.getElementById('iomsg');
   (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>m.textContent='Copied. Paste it somewhere safe.',()=>{io.select();m.textContent='Select the text in the box and copy it.'});return}
@@ -1371,6 +1384,9 @@ document.addEventListener('click',e=>{
   if(a==='bk-dl'){try{const u=URL.createObjectURL(new Blob([txt],{type:'application/octet-stream'})),l=document.createElement('a');l.href=u;l.download=name+'.json';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);m.textContent='Download started. Look in your Downloads folder. If nothing appears, use Copy as text.'}catch(e){m.textContent='Download is blocked here. Use Copy as text.'}return}
   const ta=document.getElementById('bktxt');(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>m.textContent='Copied. Paste it into a note or a chat to keep it.',()=>{ta.select();m.textContent='Select all the text in the box and copy it.'});return}
  if(a==='nenable'){if(!('Notification' in window)){toast('Notifications are not available here');return}Notification.requestPermission().then(p=>{render();toast(p==='granted'?'Notifications are on':'Notifications are blocked. Allow them in the phone settings for this app.')});return}
+ if(a==='ntest'){ui.nAsk=true;nativeCall('test');render();toast('10 s test started. Pull down the notification bar and wait.');return}
+ if(a==='nyes'){try{localStorage.setItem('hs-native','1')}catch(e){}ui.nAsk=false;render();toast('Native timer is on');return}
+ if(a==='nno'||a==='noff'){try{localStorage.removeItem('hs-native')}catch(e){}ui.nAsk=false;render();toast('Native timer is off. The web alert is used instead.');return}
  if(a==='bgtest'){startTimer(20,'background test');toast('20 s test started. Now switch to another app and wait.');return}
  if(a==='noteadd'){const el=document.getElementById('notein'),x=el.value.trim();if(!x)return;st.notes=[{t:Date.now(),x:x.slice(0,500)}].concat(st.notes||[]).slice(0,30);save('meta');Drive.auto(true);render();toast('Note saved for Claude');return}
  if(a==='notedel'){st.notes=(st.notes||[]).filter(n=>String(n.t)!==b.dataset.t);save('meta');Drive.auto(true);render();return}
