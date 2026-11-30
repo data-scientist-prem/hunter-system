@@ -531,7 +531,7 @@ const DLET={upper:'U',lower:'L',active:'A',push:'P',pull:'P',legs:'L',rest:'R'};
 
 /* ---------- state ---------- */
 const KEY='ulppl-log-v1';
-const APP_VER='hs-v16 (30 Nov 2026)';
+const APP_VER='hs-v17 (30 Nov 2026)';
 const iso=d=>{const z=new Date(d);return z.getFullYear()+'-'+String(z.getMonth()+1).padStart(2,'0')+'-'+String(z.getDate()).padStart(2,'0')};
 const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const monday=d=>{const z=new Date(d);z.setHours(0,0,0,0);z.setDate(z.getDate()-((z.getDay()+6)%7));return z};
@@ -1255,13 +1255,14 @@ function progress(){
  for(let i=0;i<7;i++){const d=new Date(mon);d.setDate(mon.getDate()+i);const di=iso(d),k=dayKey(di),dn=st.logs[di]&&st.logs[di].done;if(dn&&isTrain(k))tdone++;dots+=`<span class="${dn?'on':''}" style="--c:var(${S[k].c})" title="${esc(fmtD(di))}"></span>`}
  const got=g.badges.filter(b=>b.ok).length;
  const st2=g.stats,smax=Math.max(30,...Object.values(st2));
- let h=`<div class="wrap">${condCard(g)}<div class="statwin"><span class="syslabel">Status</span><div class="top2"><span class="cond-${g.cond.state}">${avatar(118,g,frameOf(g))}</span><div><h2 style="font-size:30px">${esc(st.name||'Hunter')}</h2><div class="note">Level ${g.lvl}, ${g.rankDisp.r}-Rank. Title: <b>${esc(g.title)}</b></div></div></div>
+ let h=`<div class="wrap"><div class="statwin"><span class="syslabel">Status</span><div class="top2"><span class="cond-${g.cond.state}">${avatar(118,g,frameOf(g))}</span><div><h2 style="font-size:30px">${esc(st.name||'Hunter')}</h2><div class="note">Level ${g.lvl}, ${g.rankDisp.r}-Rank. Title: <b>${esc(g.title)}</b></div></div></div>
  <div class="xpbar"><i style="width:${Math.round(g.into/g.need*100)}%"></i></div><div class="note">${g.into} / ${g.need} XP to level ${g.lvl+1}${(()=>{const n=RANKS.find(x=>x.min>g.lvl);return n?`. ${n.r}-Rank at level ${n.min}`:''})()}</div>
  ${[['STR','Upper body sets and PRs'],['VIT','Leg and core work'],['AGI','Cardio days and streaks'],['SEN','Warm-ups, cool-downs and mobility']].map(([k,t])=>`<div class="statrow" title="${t}"><span class="k">${k}</span><span class="sbar"><i style="width:${Math.min(100,st2[k]/smax*100)}%"></i></span><span class="v">${st2[k]}</span></div>`).join('')}
  ${g.cond.mult<1?`<p class="note" style="margin:6px 0 0">Stats are shown ${Math.round((1-g.cond.mult)*100)}% lower while your Condition is ${g.cond.tier.n.toLowerCase()}. They come back as you train.</p>`:''}
  <p class="note" style="margin:6px 0 0">STR: upper body. VIT: legs and core. AGI: cardio and streaks. SEN: warm-ups and mobility. Stats grow from what you log.</p>
  <h3 style="margin-top:14px">Frames</h3><p class="note">Each rank unlocks a new frame, and frames you have earned stay yours. Tap one to wear it.</p>
  <div class="frames">${RANKS.map(f=>{const un=g.lvl>=f.min,on=frameOf(g)===f.r;return `<button data-act="frame" data-f="${f.r}" aria-pressed="${on}" ${un?'':'disabled'} aria-label="${f.r}-Rank frame${un?'':', unlocks at level '+f.min}">${avatar(64,{...g},f.r,un)}<span>${f.r}-Rank${un?'':' · Lv '+f.min}</span></button>`}).join('')}</div></div>
+ ${condCard(g)}
  <div class="lvcard">
  <div class="stat"><div class="big2">${FLAME.replace('width="26" height="26"','width="40" height="40"')}${g.streak}</div><div class="lbl">day streak. Best: ${g.best}</div><div class="frz" style="margin-top:8px;font-size:15px">${[0,1,2].map(i=>`<span style="opacity:${i<g.freezes?1:.25}">${ICE}</span>`).join('')}<span style="margin-left:6px;color:var(--muted);font-weight:600">${g.freezes}/3 freezes</span></div><p class="note" style="margin:6px 0 0">${g.pending?'Train today to keep the flame lit.':'Rest days never break it.'} Clear a weekly gate to earn a streak freeze; it covers a missed training day automatically.</p></div>
  <div class="stat"><div class="big2">${g.prs}</div><div class="lbl">personal bests</div><p class="note" style="margin:6px 0 0">${g.sessions} quests cleared, ${g.xp.toLocaleString()} XP total.</p></div></div>
