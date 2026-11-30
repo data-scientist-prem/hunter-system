@@ -257,6 +257,12 @@ svg .fo{animation:flk1 1.15s ease-in-out infinite}svg .fi{animation:flk2 .8s eas
 .badge.locked{opacity:.45}.badge.locked svg{filter:grayscale(1)}
 .wkdots{display:flex;gap:6px;margin-top:8px}.wkdots span{flex:1;height:10px;border-radius:5px;background:var(--sunk)}.wkdots span.on{background:var(--c)}
 @media(prefers-reduced-motion:reduce){.xpfloat,.conf,.cbox,.cbox .bigflame{animation:none!important}.conf{display:none}}
+/* 30 Nov (release 3): condition */
+.cond-rusty{filter:saturate(.85)}.cond-fading{filter:saturate(.55) brightness(.92)}.cond-weakened{filter:grayscale(.65) brightness(.8)}.cond-dormant{filter:grayscale(1) brightness(.7)}
+.tag.cnd{color:#fff;border-color:transparent}.tag.c-peak{background:var(--green)}.tag.c-rusty{background:#c27a00}.tag.c-fading{background:#c2570a}.tag.c-weakened{background:#b3261e}.tag.c-dormant{background:#5c6370}
+.card.cond .xpbar i{background:var(--xp)}.card.cond.c-fading .xpbar i{background:#e3a900}.card.cond.c-weakened .xpbar i,.card.cond.c-dormant .xpbar i{background:var(--red)}
+.card.due{border-color:var(--amber)}
+.trend{margin-top:12px}.trh{display:flex;justify-content:space-between;gap:8px;font-size:14px}.trend svg{width:100%;height:auto;margin-top:4px;background:var(--sunk);border-radius:10px}
 /* 30 Nov (release 2): player card, info chips, level-up */
 .pcard{display:grid;grid-template-columns:104px minmax(0,1fr);gap:14px;align-items:center;margin-top:10px;padding:14px;border-radius:16px;background:var(--surface);border:1px solid var(--line)}
 .pav{background:none;border:0;padding:0;line-height:0;min-height:0}
@@ -508,7 +514,7 @@ const DLET={upper:'U',lower:'L',active:'A',push:'P',pull:'P',legs:'L',rest:'R'};
 
 /* ---------- state ---------- */
 const KEY='ulppl-log-v1';
-const APP_VER='hs-v10 (30 Nov 2026)';
+const APP_VER='hs-v11 (30 Nov 2026)';
 const iso=d=>{const z=new Date(d);return z.getFullYear()+'-'+String(z.getMonth()+1).padStart(2,'0')+'-'+String(z.getDate()).padStart(2,'0')};
 const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const monday=d=>{const z=new Date(d);z.setHours(0,0,0,0);z.setDate(z.getDate()-((z.getDay()+6)%7));return z};
@@ -624,9 +630,10 @@ function buildSummary(){
  for(const d of ds)for(const e in st.logs[d].sets||{})for(const x of st.logs[d].sets[e]||[])if(x&&x.d&&+x.w){const b=best[e];if(!b||+x.w>b.w||(+x.w===b.w&&+x.r>b.r))best[e]={w:+x.w,r:+x.r,date:d}}
  const copy=Object.assign({},st);delete copy.photo;
  return{_app:'Hunter System',_ver:APP_VER,_savedAt:new Date().toISOString(),
-  _summary:{level:g.lvl,rank:g.rank.r,xp:g.xp,streak:g.streak,bestStreak:g.best,freezes:g.freezes,prs:g.prs,sessions:g.sessions,stats:g.stats,week:weekInfo(iso(new Date())),recent,bestSets:best,body:st.body,openNotes:st.notes||[],levelUps:st.up||{},checkpoints:Object.keys(CP).map(e=>({ex:e,reached:cpDate(e)})).filter(x=>x.reached)},
+  _summary:{level:g.lvl,rank:g.rank.r,xp:g.xp,streak:g.streak,bestStreak:g.best,freezes:g.freezes,prs:g.prs,sessions:g.sessions,stats:g.stats,week:weekInfo(iso(new Date())),recent,bestSets:best,body:st.body,openNotes:st.notes||[],levelUps:st.up||{},condition:{state:g.cond.state,gapDays:g.cond.gap,restPass:st.pass||[]},checkpoints:Object.keys(CP).map(e=>({ex:e,reached:cpDate(e)})).filter(x=>x.reached)},
   state:copy}}
-function mergeState(o){ // newest wins, per training day and for settings
+function mergeState(o){
+ if(o&&Array.isArray(o.pass)&&o.pass.length&&!(st.pass&&st.pass.length>=o.pass.length))st.pass=o.pass;if(o&&o.noNext!=null&&!st.metaU)st.noNext=o.noNext; // newest wins, per training day and for settings
  if(!o||typeof o!=='object'||typeof o.logs!=='object')return false;
  for(const d in o.logs){if(!/^\d{4}-\d{2}-\d{2}$/.test(d))continue;const r=o.logs[d],l=st.logs[d];if(!l||(r.u||0)>(l.u||0))st.logs[d]=JSON.parse(JSON.stringify(r))}
  if((o.metaU||0)>(st.metaU||0)||!st.metaU){if(o.start)st.start=o.start;if(Array.isArray(o.body))st.body=o.body;if(Array.isArray(o.notes))st.notes=o.notes;if(o.up&&typeof o.up==='object')st.up=o.up;if(o.upLater&&typeof o.upLater==='object')st.upLater=o.upLater;st.ramp=!!o.ramp;if(o.mode)st.mode=o.mode;if(o.name)st.name=o.name;if(o.photo&&String(o.photo).startsWith('data:image/'))st.photo=o.photo;if(o.frame)st.frame=o.frame;if(o.av)st.av=o.av;st.metaU=o.metaU||st.metaU||0}
@@ -756,6 +763,16 @@ const LVN=['Rookie','Starter','Regular','Grinder','Iron','Steel','Titan','Beast'
 const lvT=k=>125*k*(k+1);
 const e1=(w,r)=>(+w)*(1+(+r)/30);
 const isTrain=k=>!['rest','active'].includes(k);
+/* ---------- Condition (30 Nov 2026) ----------
+ Research: max strength holds for about 4 weeks off and muscle size about a month, so this mirrors that: a warning first, then fading.
+ Gap = days since your last cleared quest, not counting Rest pass days or streak-freeze days. Level never drops; everything is reversible. */
+const TIERS=[{max:3,id:'peak',n:'Peak',c:100,t:'Nothing to worry about. Keep your rhythm.'},{max:6,id:'rusty',n:'Rusty',c:90,t:'A few days off. Only a warning: your frame glow dims a little.'},
+ {max:13,id:'fading',n:'Fading',c:70,t:'Stats show 15% lower and the frame dims. One quest starts the comeback.'},{max:27,id:'weakened',n:'Weakened',c:30,t:'Stats show 35% lower, the frame is cracked and your XP bar drains a little each day. Level never drops.'},
+ {max:9999,id:'dormant',n:'Dormant',c:0,t:'Stats show 50% lower and your rank shows one tier down. Clear quests to restore it.'}];
+const tierOf=gap=>TIERS.find(t=>gap<=t.max);
+const inPass=d=>(st.pass||[]).some(x=>d>=x.from&&d<=x.to);
+const passLeft=()=>{const t=iso(new Date()),x=(st.pass||[]).find(y=>t>=y.from&&t<=y.to);return x?Math.round((parse(x.to)-parse(t))/864e5)+1:0};
+function passOk(){const l=(st.pass||[]).map(x=>x.to).sort().pop();if(!l)return null;const d=Math.round((new Date(iso(new Date()))-parse(l))/864e5);return d>=21?null:21-d}
 function game(){
  const days=Object.keys(st.logs).sort(),best={},dayXP={},dayPR={};let xp=0,prs=0,sessions=0,maxVol=0,recov=0;
  const cs={up:0,low:0,core:0},cp={up:0,low:0},saved=new Set();let cardioDays=0,care=0;
@@ -775,19 +792,25 @@ function game(){
   if(k==='active'){if(done)cur++}
   else if(k!=='rest'){
    if(done){cur++;const m=iso(monday(dd));wkc[m]=(wkc[m]||0)+1;if(wkc[m]===5){if(freezes<3){freezes++;earned.push(d)}}}
-   else if(saved.has(d)){}
+   else if(saved.has(d)||inPass(d)){}
    else if(d<today){if(freezes>0){freezes--;frozen.push(d)}else cur=0}
    else pending=true}
   bestS=Math.max(bestS,cur);dd.setDate(dd.getDate()+1)}
  // perfect weeks
  const wk={};for(const d of days){const lg=st.logs[d];if(lg.done&&isTrain(lg.day||DOW[parse(d).getDay()])){const m=iso(monday(parse(d)));wk[m]=(wk[m]||0)+1}}
  const perfect=Object.values(wk).filter(n=>n>=5).length;
+ // condition: walk day by day from the first cleared quest
+ let C=100,gap=0;{const fd=days.find(d=>st.logs[d].done);if(fd){const e=new Date(parse(fd));let gd=0;while(iso(e)<=today&&gd++<3000){const d=iso(e);
+   if(st.logs[d]&&st.logs[d].done){C=Math.min(100,C+25);gap=0}else if(d<today&&!inPass(d)&&!frozen.includes(d)){gap++;C=Math.min(C,tierOf(gap).c)}
+   e.setDate(e.getDate()+1)}}}
  let lvl=1;while(xp>=lvT(lvl))lvl++;
  const base=lvT(lvl-1),next=lvT(lvl);
  // penalty quest: the most recent training day before today that was missed, if it was within the last 2 days
- let missed=null;{const t=parse(today);for(let i=1;i<=2;i++){const d=new Date(t);d.setDate(t.getDate()-i);const di=iso(d),k=dayKey(di);if(parse(di)<monday(parse(st.start)))break;if(k==='rest'||k==='active')continue;if(!(st.logs[di]&&st.logs[di].done)&&!saved.has(di)&&!frozen.includes(di)){missed=di}break}}
- const g={xp,lvl,name:LVN[Math.min(lvl-1,LVN.length-1)]+(lvl>LVN.length?' '+(lvl-LVN.length+1):''),into:xp-base,need:next-base,streak:cur,best:bestS,pending,prs,sessions,maxVol,perfect,recov,dayXP,dayPR,missed,freezes,frozen,earned,rank:rankOf(lvl),
-  stats:{STR:10+Math.floor(cs.up/6)+2*cp.up,VIT:10+Math.floor(cs.low/6)+2*cp.low+Math.floor(cs.core/10),AGI:10+cardioDays+Math.floor(bestS/3),SEN:10+Math.floor(care/6)}};
+ let missed=null;{const t=parse(today);for(let i=1;i<=2;i++){const d=new Date(t);d.setDate(t.getDate()-i);const di=iso(d),k=dayKey(di);if(parse(di)<monday(parse(st.start)))break;if(k==='rest'||k==='active')continue;if(!(st.logs[di]&&st.logs[di].done)&&!saved.has(di)&&!frozen.includes(di)&&!inPass(di)){missed=di}break}}
+ const tier=tierOf(gap),mult=C>=90?1:0.5+0.5*C/100,drain=gap>=14?Math.round((next-base)*0.03*(gap-13)):0;
+ const g={cond:{gap,C,tier,mult,state:tier.id,pass:passLeft()},xp,lvl,name:LVN[Math.min(lvl-1,LVN.length-1)]+(lvl>LVN.length?' '+(lvl-LVN.length+1):''),into:Math.max(0,xp-base-Math.min(drain,xp-base)),need:next-base,rankDisp:tier.id==='dormant'?(RANKS[Math.max(0,RANKS.indexOf(rankOf(lvl))-1)]):rankOf(lvl),streak:cur,best:bestS,pending,prs,sessions,maxVol,perfect,recov,dayXP,dayPR,missed,freezes,frozen,earned,rank:rankOf(lvl),
+  statsRaw:{STR:10+Math.floor(cs.up/6)+2*cp.up,VIT:10+Math.floor(cs.low/6)+2*cp.low+Math.floor(cs.core/10),AGI:10+cardioDays+Math.floor(bestS/3),SEN:10+Math.floor(care/6)}};
+ g.stats={};for(const k in g.statsRaw)g.stats[k]=Math.round(g.statsRaw[k]*mult);
  g.badges=BADGES.map(b=>({...b,ok:b.f(g)}));const owned=g.badges.filter(b=>b.ok);g.title=owned.length?owned[owned.length-1].n:'Newly awakened';return g;
 }
 const BADGES=[
@@ -977,6 +1000,22 @@ const SWAP={
 const swapOf=(log,ex)=>(log&&log.swap&&log.swap[ex])||ex;
 // sets done for a planned lift, counting sets logged before a swap (original) and after it (alternative)
 function liftDone(lg,l,n){const sets=(lg&&lg.sets)||{},a=sets[l.ex]||[],sw=swapOf(lg,l.ex),b=sw!==l.ex?(sets[sw]||[]):[];let c=0;for(let i=0;i<n;i++){if((a[i]&&a[i].d))c++}if(b.length)c+=b.filter(x=>x&&x.d).length;return Math.min(n,c)}
+function passSheet(){const el=document.getElementById('sheet'),w=passOk();
+ el.innerHTML=`<div class="sheetbox" role="dialog" aria-modal="true" aria-labelledby="psh"><span class="syslabel">Rest pass</span><h2 id="psh">Pause without losing progress</h2>
+ <p class="note">For illness or travel. The days do not count as missed: your streak and Condition stay safe. Up to 7 days, and a new one unlocks 21 days after the last ends.</p>
+ ${w?`<p class="note"><b>Not available yet:</b> you can use another pass in ${w} day${w>1?'s':''}.</p>`:`<div class="field"><label for="passn">How many days (1 to 7)</label><input id="passn" type="number" min="1" max="7" value="3" inputmode="numeric"></div><button class="big" data-act="passgo">Start rest pass today</button>`}
+ <button class="big ghostbig" data-act="sheetclose">Close</button></div>`;el.classList.add('on');Sfx.play('open')}
+function trendSvg(rows,key,col,unit){const pts=rows.filter(r=>+r[key]).map(r=>({d:r.d,v:+r[key]})).sort((a,b)=>a.d<b.d?-1:1);if(pts.length<2)return'';
+ const W=300,H=90,pd=8,mn=Math.min(...pts.map(p=>p.v)),mx=Math.max(...pts.map(p=>p.v)),rg=(mx-mn)||1,t0=parse(pts[0].d).getTime(),t1=parse(pts[pts.length-1].d).getTime(),tr=(t1-t0)||1;
+ const xy=p=>[pd+(parse(p.d).getTime()-t0)/tr*(W-2*pd),H-pd-(p.v-mn)/rg*(H-2*pd)];const path=pts.map((p,i)=>(i?'L':'M')+xy(p).map(n=>n.toFixed(1)).join(' ')).join(' ');
+ const f=pts[0],l=pts[pts.length-1],dl=+(l.v-f.v).toFixed(1);
+ return `<div class="trend"><div class="trh"><b>${key==='wa'?'Waist':'Weight'}</b><span>${f.v} to ${l.v} ${unit} (${dl>0?'+':''}${dl})</span></div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${key==='wa'?'Waist':'Weight'} trend from ${f.v} to ${l.v} ${unit}"><path d="${path}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${pts.map(p=>{const[x,y]=xy(p);return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" fill="${col}"/>`}).join('')}</svg></div>`}
+function condCard(g){const c=g.cond,pc=Math.round(c.C),due=(()=>{const b=[...st.body].sort((a,b)=>a.d<b.d?1:-1)[0];return !b||Math.round((new Date(iso(new Date()))-parse(b.d))/864e5)>=7})();
+ return (due?`<div class="card due"><h2>Weekly check-in due</h2><p class="note">Waist and weight once a week, same morning. The waist is the real recomposition number. Scroll to Body check-in below.</p></div>`:'')+
+ `<div class="card cond c-${c.state}"><div class="gate"><h2>Condition</h2><span class="tag cnd c-${c.state}">${c.tier.n}</span></div>
+ <div class="xpbar"><i style="width:${pc}%"></i></div><p class="note">${c.gap===0?'Trained recently.':c.gap+' day'+(c.gap>1?'s':'')+' since your last cleared quest.'} ${esc(c.tier.t)}${c.state!=='peak'?' One cleared quest restores a quarter, so two to four quests bring it back.':''}</p>
+ ${g.cond.pass?`<p class="note"><b>Rest pass active:</b> ${g.cond.pass} day${g.cond.pass>1?'s':''} left. Streak and Condition are safe.</p><button class="btn ghost" data-act="passend">End rest pass</button>`:`<button class="btn ghost" data-act="passsheet">Rest pass (illness or travel)</button>`}
+ <div class="chiprow">${infoChip('cond','Condition?','st')}${infoChip('pass','Rest pass?','st')}</div>${infoBox('st',['cond','pass'])}</div>`}
 function backupSheet(){const el=document.getElementById('sheet'),txt=JSON.stringify(st);
  el.innerHTML=`<div class="sheetbox" role="dialog" aria-modal="true" aria-labelledby="bkh"><span class="syslabel">Backup</span><h2 id="bkh">Save your data</h2><p class="note">Pick whichever works on your phone. Copy as text always works.</p>
  <div class="row2" style="margin:10px 0"><button class="btn" data-act="bk-share">Share as file</button><button class="btn ghost" data-act="bk-dl">Download file</button></div>
@@ -1000,6 +1039,8 @@ const GLOSS={ // key per exercise card, so only the tapped card opens
  dbl:['Add weight','Double progression: stay at the same weight until you hit the top reps on every set. When you do, add the smallest weight step next session. Your last session hit the top, so it is time.'],
  cp:['Checkpoint','A strength target that tells you when an exercise has become too easy. When you meet it, the app unlocks the next, harder exercise for your following session. You choose when to switch.'],
  deload:['Deload week','Every 9th week you do half the sets with lighter weights. Fatigue clears, joints recover and you come back stronger. It is planned, not a lost week.'],
+ cond:['Condition','How warm your training rhythm is. It follows days since your last cleared quest. Strength and muscle really hold for about four weeks, so the first week only warns you. After that stats and frame fade. It never lowers your level and one cleared quest starts the recovery.'],
+ pass:['Rest pass','Use it when you are ill or travelling, up to 7 days in a row. Those days do not count as missed: your streak and Condition stay safe. You get one again 21 days after the last one ends.'],
  ramp:['Ramp-up sets','Light warm-up sets before your first heavy exercise: 10 reps at about half the weight, then 5 at about 75%. They are not logged.']};
 const infoChip=(k,label,sc)=>`<button class="ichip" data-act="info" data-i="${sc}|${k}" aria-expanded="${!!ui.info[sc+'|'+k]}"><i aria-hidden="true">i</i>${esc(label||GLOSS[k][0])}</button>`;
 const infoBox=(sc,ks)=>ks.filter(k=>ui.info[sc+'|'+k]).map(k=>`<div class="infobox" role="note"><b>${esc(GLOSS[k][0])}</b><p>${esc(GLOSS[k][1])}</p></div>`).join('');
@@ -1035,6 +1076,7 @@ function liftRow(l,i,ph,ds,log){
  const pn=l.ss?partnerOf(l,ds):null;
  const meta=`${n} × ${reps}${isTime?' s':''}${unit&&!isTime?' '+unit:''}${unit.includes('side')&&isTime?' per side':''}${l.rir!=null&&!isTime?', '+rir+' in reserve':''}${l.ss==='A1'?', no rest: go straight to '+(pn?pn.n:'the next exercise'):l.rest?', rest '+restTxt(l.rest):''}`;
  const cpd=CP[L0.ex]&&!sw?cpDate(L0.ex):null,up=UP[L0.ex];
+ const cb=ui.cond&&ui.cond.gap>=14&&!isTime,lastW=last?Math.max(0,...last.sets.filter(x=>x.d).map(x=>+x.w||0)):0,rdy=ready(l,ph,ds)&&!cb&&lastW>0,tryW=rdy?+(lastW+(lastW>=40?2.5:lastW>=15?2:1)).toFixed(1):0,cbW=cb&&lastW>0?Math.round(lastW*0.8*2)/2:0;
  const luOn=!!(cpd&&cpd<ds&&up&&!sw&&!(st.upLater&&st.upLater[L0.ex]===ds));
  let tags='';
  if(sw)tags+=`<span class="tag sw">Swapped from ${esc(EX[L0.ex].n)}${preSw?`: ${preSw} set${preSw>1?'s':''} already done there`:''}</span>`;
@@ -1042,9 +1084,10 @@ function liftRow(l,i,ph,ds,log){
  if(luOn)tags+=`<span class="tag go">Level up ready</span>`;
  if(l.from)tags+=`<span class="tag go">Level-up from ${esc(EX[l.from].n)}</span>`;
  if(cpd&&cpd===ds&&up)tags+=`<span class="tag cpt">Checkpoint reached today. Level-up unlocks next session</span>`;
- if(ready(l,ph,ds))tags+=`<span class="tag go">Hit the top last time: add weight</span>`;
+ if(rdy)tags+=`<span class="tag go">Try ${tryW} kg</span>`;else if(ready(l,ph,ds))tags+=`<span class="tag go">Hit the top last time: add weight</span>`;
+ if(cb&&cbW)tags+=`<span class="tag cnd c-${ui.cond.state}">Comeback: start near ${cbW} kg (20% lighter)</span>`;
  if(last&&!isTime){const b=last.sets.filter(x=>x.d).map(x=>(x.w?x.w+'×':'')+x.r).join(', ');if(b)tags+=`<span class="tag">Last: ${esc(b)}</span>`}
- const chips=[l.ss?infoChip('ss','Superset?',k):'',(l.rir!=null&&!isTime)?infoChip('rir','In reserve?',k):'',ready(l,ph,ds)?infoChip('dbl','Add weight?',k):'',(cpd&&cpd===ds)?infoChip('cp','Checkpoint?',k):''].filter(Boolean);
+ const chips=[l.ss?infoChip('ss','Superset?',k):'',(l.rir!=null&&!isTime)?infoChip('rir','In reserve?',k):'',(rdy||ready(l,ph,ds))?infoChip('dbl','Add weight?',k):'',(cpd&&cpd===ds)?infoChip('cp','Checkpoint?',k):''].filter(Boolean);
  const luBlock=luOn?`<div class="levelup"><span class="syslabel">Level up ready</span><h3>${esc(EX[up.to].n)} is next</h3><p>You passed the checkpoint on ${esc(fmtD(cpd))} (${esc(CP[L0.ex].t)}). Step up when your form is clean on every rep.</p><p class="note">${esc(up.hint)}</p><div class="row2"><button class="btn" data-act="levelup" data-ex="${L0.ex}">Level up now</button><button class="btn ghost" data-act="uplater" data-ex="${L0.ex}">Not today</button></div><p class="note">The plan swaps to ${esc(EX[up.to].n)} from today. Your history stays under ${esc(EX[L0.ex].n)}.</p></div>`:'';
  const infos=(chips.length?`<div class="chiprow">${chips.join('')}</div>${infoBox(k,['ss','rir','dbl','cp'])}`:'');
  const swb=SWAP[L0.ex]?`<div class="swaprow"><button class="swapbtn" data-act="swapex" data-ex="${L0.ex}" data-k="${k}">${svgSwap}<span>${sw?'Swap again':'Machine taken? Swap'}</span></button>${sw?`<button class="linkbtn" data-act="unswap" data-ex="${L0.ex}" data-k="${k}">Back to ${esc(EX[L0.ex].n)}</button>`:''}</div>`:'';
@@ -1052,7 +1095,7 @@ function liftRow(l,i,ph,ds,log){
  for(let s=0;s<n;s++){
   const v=saved[s]||{},pv=last&&last.sets[s]||{};
   rows+=`<div class="setrow"><label for="w-${k}-${s}">Set ${s+1}</label>
-  ${noW?`<span class="note" style="text-align:center">${isTime?'':'body weight'}</span>`:`<input id="w-${k}-${s}" inputmode="decimal" data-ex="${l.ex}" data-s="${s}" data-f="w" value="${esc(v.w)}" placeholder="${esc(pv.w||'kg')}" aria-label="${esc(e.n)} set ${s+1} weight in kg">`}
+  ${noW?`<span class="note" style="text-align:center">${isTime?'':'body weight'}</span>`:`<input id="w-${k}-${s}" inputmode="decimal" data-ex="${l.ex}" data-s="${s}" data-f="w" value="${esc(v.w)}" placeholder="${esc(tryW||cbW||pv.w||'kg')}" aria-label="${esc(e.n)} set ${s+1} weight in kg">`}
   <input inputmode="numeric" data-ex="${l.ex}" data-s="${s}" data-f="r" value="${esc(v.r)}" placeholder="${esc(pv.r||reps)}" aria-label="${esc(e.n)} set ${s+1} ${isTime?'seconds':'reps'}">
   <button class="done" data-act="done" data-ex="${l.ex}" data-s="${s}" data-rest="${l.rest||0}" aria-pressed="${!!v.d}" aria-label="Mark set ${s+1} done">${svgTick}</button></div>`;
  }
@@ -1067,11 +1110,11 @@ function checkRow(id,dose,ckey,log){
 }
 function playerCard(g){
  const pc=Math.round(g.into/g.need*100);
- return `<section class="pcard" aria-label="Your hunter card"><button class="pav" data-go="progress" aria-label="Open status">${avatar(104,g,frameOf(g))}</button>
- <div class="pinfo"><div class="prow1"><span class="rank" style="--rc:${g.rank.c};min-width:30px;height:30px;font-size:18px">${g.rank.r}</span><b class="plv">Level ${g.lvl}</b></div>
+ return `<section class="pcard" aria-label="Your hunter card"><button class="pav cond-${g.cond.state}" data-go="progress" aria-label="Open status. Condition: ${g.cond.tier.n}">${avatar(104,g,frameOf(g))}</button>
+ <div class="pinfo"><div class="prow1"><span class="rank" style="--rc:${g.rankDisp.c};min-width:30px;height:30px;font-size:18px">${g.rankDisp.r}</span><b class="plv">Level ${g.lvl}</b>${g.cond.state!=='peak'?`<span class="tag cnd c-${g.cond.state}">${g.cond.tier.n}</span>`:''}</div>
  <div class="pname">${esc(st.name||'Hunter')}</div>
  <div class="pxp"><i style="width:${pc}%"></i></div><div class="pxpt">${g.into} / ${g.need} XP to level ${g.lvl+1}</div>
- <div class="pstats"><span class="pill flame${g.pending?' dim':''}">${FLAME}<span class="num">${g.streak}</span> day streak</span>${g.freezes?`<span class="pill">${ICE}${g.freezes} freeze${g.freezes>1?'s':''}</span>`:''}</div></div></section>`}
+ <div class="pstats"><span class="pill flame${g.pending?' dim':''}">${FLAME}<span class="num">${g.streak}</span> day streak</span>${g.freezes?`<span class="pill">${ICE}${g.freezes} freeze${g.freezes>1?'s':''}</span>`:''}${g.cond.pass?`<span class="pill">Rest pass: ${g.cond.pass} day${g.cond.pass>1?'s':''} left</span>`:''}</div></div></section>`}
 function today(){
  const ds=ui.date,dk=dayKey(ds),s=S[dk],pl=planOf(dk,ds),w=weekInfo(ds),log=st.logs[ds]||{};
  const mon=monday(parse(ds));
@@ -1079,7 +1122,7 @@ function today(){
  for(let i=0;i<7;i++){const d=new Date(mon);d.setDate(mon.getDate()+i);const di=iso(d),k=dayKey(di),sel=di===ds,dn=st.logs[di]&&st.logs[di].done;
   plates+=`<button class="plate${sel?' sel':''}" data-act="date" data-d="${di}" aria-label="${esc(fmtD(di))}: ${esc(S[k].t)}${dn?', done':''}" aria-pressed="${sel}"><span class="disc" style="--c:var(${S[k].c})">${dn?'<span class="tick">✓</span>':''}</span><small>${d.toLocaleDateString(undefined,{weekday:'short'})}<br>${d.getDate()}</small></button>`}
  const isToday=ds===iso(new Date());
- const g0=game();
+ const g0=game();ui.cond=g0.cond;
  let h=`<div class="wrap">${playerCard(g0)}<div class="dateline"><b>${isToday?'Today, ':''}${esc(fmtD(ds))}</b><span class="sync" id="sync">${esc(syncMsg)}</span></div><div class="plates" role="group" aria-label="This week">${plates}</div></div>`;
  const g=game(),ss=sessionStats(ds),pc=ss.total?Math.round(ss.done/ss.total*100):0;
  const opts=Object.keys(S).map(k=>`<option value="${k}"${k===dk?' selected':''}>${esc(S[k].t)}</option>`).join('');
@@ -1105,7 +1148,7 @@ function today(){
   return h+'</div>';
  }
  const wu=WU[s.wu];
- h+=`<section class="blk"><div class="blkhead"><h2>Warm-up</h2><span>${cntTxt(ss,'wu')}</span></div>
+ h+=`<section class="blk"><div class="blkhead"><h2>Warm-up</h2><span>${cntTxt(ss,'wu')} <button class="linkbtn" data-act="tickall" data-sec="wu">Tick all</button></span></div>
  ${checkRow(wu.gen,'5 min easy, effort about 3–4 out of 10','wu-gen',log)}
  ${wu.items.map(([id,d])=>checkRow(id,d,'wu-'+id,log)).join('')}
  <p class="note">Then two ramp-up sets before your first exercise (and the second if it is a compound lift): 10 reps at about half your working weight, then 5 reps at about 75%. Skip ramp-ups for isolation exercises.</p></section>`;
@@ -1116,7 +1159,7 @@ function today(){
  const hiit=dk==='push'&&wk>=9;
  h+=`<section class="blk"><div class="blkhead"><h2>Cardio</h2><span>${esc(mins)} min, ${cntTxt(ss,'cardio')}</span></div><p class="note">${hiit?'From week 9 you can swap today\'s cardio for intervals on the bike: 5 min easy, then 8 rounds of 30 s hard (effort 8–9/10) and 90 s easy, then 3 min easy. Once a week at most.':esc(cm.mode)+'. Zone 2 means you can still talk in full sentences.'}${cm.mins==='15'&&wk<5?' Goes up to 20 min from week 5.':''}</p>${cm.ids.map((id,i)=>checkRow(id,i?'Alternative':(mins+' min'),'cardio-'+id,log)).join('')}</section>`;
  const cool=COOL[s.cool];
- h+=`<section class="blk"><div class="blkhead"><h2>Cool-down stretch</h2><span>optional, ${cntTxt(ss,'cool')}</span></div>${cool.map(([id,d])=>checkRow(id,d,'cool-'+id,log)).join('')}</section>`;
+ h+=`<section class="blk"><div class="blkhead"><h2>Cool-down stretch</h2><span>optional, ${cntTxt(ss,'cool')} <button class="linkbtn" data-act="tickall" data-sec="cool">Tick all</button></span></div>${cool.map(([id,d])=>checkRow(id,d,'cool-'+id,log)).join('')}</section>`;
  h+=`<button class="big" data-act="finish">${log.done?'Quest cleared. Tap to undo':'Complete quest (+50 XP)'}</button>`;
  return h+'</div>';
 }
@@ -1149,9 +1192,10 @@ function progress(){
  for(let i=0;i<7;i++){const d=new Date(mon);d.setDate(mon.getDate()+i);const di=iso(d),k=dayKey(di),dn=st.logs[di]&&st.logs[di].done;if(dn&&isTrain(k))tdone++;dots+=`<span class="${dn?'on':''}" style="--c:var(${S[k].c})" title="${esc(fmtD(di))}"></span>`}
  const got=g.badges.filter(b=>b.ok).length;
  const st2=g.stats,smax=Math.max(30,...Object.values(st2));
- let h=`<div class="wrap"><div class="statwin"><span class="syslabel">Status</span><div class="top2">${avatar(118,g,frameOf(g))}<div><h2 style="font-size:30px">${esc(st.name||'Hunter')}</h2><div class="note">Level ${g.lvl}, ${g.rank.r}-Rank. Title: <b>${esc(g.title)}</b></div></div></div>
+ let h=`<div class="wrap">${condCard(g)}<div class="statwin"><span class="syslabel">Status</span><div class="top2"><span class="cond-${g.cond.state}">${avatar(118,g,frameOf(g))}</span><div><h2 style="font-size:30px">${esc(st.name||'Hunter')}</h2><div class="note">Level ${g.lvl}, ${g.rankDisp.r}-Rank. Title: <b>${esc(g.title)}</b></div></div></div>
  <div class="xpbar"><i style="width:${Math.round(g.into/g.need*100)}%"></i></div><div class="note">${g.into} / ${g.need} XP to level ${g.lvl+1}${(()=>{const n=RANKS.find(x=>x.min>g.lvl);return n?`. ${n.r}-Rank at level ${n.min}`:''})()}</div>
  ${[['STR','Upper body sets and PRs'],['VIT','Leg and core work'],['AGI','Cardio days and streaks'],['SEN','Warm-ups, cool-downs and mobility']].map(([k,t])=>`<div class="statrow" title="${t}"><span class="k">${k}</span><span class="sbar"><i style="width:${Math.min(100,st2[k]/smax*100)}%"></i></span><span class="v">${st2[k]}</span></div>`).join('')}
+ ${g.cond.mult<1?`<p class="note" style="margin:6px 0 0">Stats are shown ${Math.round((1-g.cond.mult)*100)}% lower while your Condition is ${g.cond.tier.n.toLowerCase()}. They come back as you train.</p>`:''}
  <p class="note" style="margin:6px 0 0">STR: upper body. VIT: legs and core. AGI: cardio and streaks. SEN: warm-ups and mobility. Stats grow from what you log.</p>
  <h3 style="margin-top:14px">Frames</h3><p class="note">Each rank unlocks a new frame, and frames you have earned stay yours. Tap one to wear it.</p>
  <div class="frames">${RANKS.map(f=>{const un=g.lvl>=f.min,on=frameOf(g)===f.r;return `<button data-act="frame" data-f="${f.r}" aria-pressed="${on}" ${un?'':'disabled'} aria-label="${f.r}-Rank frame${un?'':', unlocks at level '+f.min}">${avatar(64,{...g},f.r,un)}<span>${f.r}-Rank${un?'':' · Lv '+f.min}</span></button>`}).join('')}</div></div>
@@ -1173,6 +1217,7 @@ function progress(){
  const body=[...st.body].sort((a,b)=>a.d<b.d?1:-1);
  h+=`<div class="card"><h2>Body check-in</h2><p class="note">Weigh in on the same morning each week, after the toilet, before food. Measure the waist at the belly button. Recomposition shows up as a shrinking waist while weight stays fairly steady.</p>
  <form id="bodyf" class="row2"><div class="field"><label for="bd">Date</label><input id="bd" type="date" value="${iso(new Date())}" required></div><div class="field"><label for="bw">Weight (kg)</label><input id="bw" inputmode="decimal"></div><div class="field"><label for="bwa">Waist (cm)</label><input id="bwa" inputmode="decimal"></div><button class="btn" type="submit">Save check-in</button></form>
+ ${trendSvg(st.body,'wa','var(--red)','cm')}${trendSvg(st.body,'w','var(--blue)','kg')}
  ${body.length?`<table style="margin-top:10px"><thead><tr><th>Date</th><th>Weight</th><th>Waist</th><th></th></tr></thead><tbody>${body.map((b,i)=>`<tr><td>${esc(fmtD(b.d))}</td><td class="n">${b.w?esc(b.w)+' kg':''}</td><td class="n">${b.wa?esc(b.wa)+' cm':''}</td><td class="n"><button class="btn ghost" style="min-height:36px" data-act="delbody" data-d="${esc(b.d)}">Remove</button></td></tr>`).join('')}</tbody></table>`:''}</div></div>`;
  return h;
 }
@@ -1197,6 +1242,7 @@ function guide(){
  <div class="field" style="max-width:260px"><label for="startd">Programme start date</label><input id="startd" type="date" value="${esc(st.start)}"></div><p class="note">Week numbers count from the Monday of this date.</p></div>
  <div class="card"><h2>Sound effects</h2><p class="note">System sounds for sets, cleared exercises, PRs, quests, level ups and rank ups, plus the rest-timer alarm. Saved on this phone.</p><div class="seg" role="group" aria-label="Sound effects"><button data-act="sfx" aria-pressed="${Sfx.on()}">${Sfx.on()?'On':'Off'}</button><button data-act="sfxtest">Test</button></div><label class="volrow" for="sfxvol">Volume <input type="range" id="sfxvol" min="0.1" max="1" step="0.1" value="${Sfx.vol()}"></label></div>
 ${bgCard()}
+ <div class="card"><h2>Workout flow</h2><p class="note">When you finish the last set of an exercise, the next one opens by itself.</p><div class="seg" role="group" aria-label="Auto-open next exercise"><button data-act="autonext" aria-pressed="${!st.noNext}">Auto-open next: ${st.noNext?'Off':'On'}</button></div></div>
  <div class="card"><h2>Appearance</h2><p class="note">Auto follows your phone's theme. Your choice is saved for you only.</p><div class="seg" role="group" aria-label="Theme">${['auto','light','dark'].map(k=>`<button data-act="setmode" data-m="${k}" aria-pressed="${(st.mode||'auto')===k}">${MODES[k].n}</button>`).join('')}</div></div>
  <div class="card"><h2>Cardio and belly fat</h2><ul>
  <li>Fat comes off the whole body through a calorie deficit; ab exercises do not target belly fat. Moderate or vigorous aerobic training has shown the strongest effect on deep (visceral) belly fat.</li>
@@ -1280,6 +1326,7 @@ document.addEventListener('click',e=>{
    const cpr=(CP[ex]&&!(st.up&&st.up[ex])&&cpMetOn(ex,ui.date)&&cpDate(ex)===ui.date&&!lg.cpSeen?.[ex]);if(cpr){lg.cpSeen=lg.cpSeen||{};lg.cpSeen[ex]=1;save(ui.date);setTimeout(()=>{Sfx.play('pr');sysNote('Checkpoint reached',esc(EX[ex].n)+': level-up unlocks next session.','pr');render()},isPR?1800:300)}
    if(isPR){Sfx.play('pr');sysNote(`${esc(v.w)} kg × ${esc(v.r)}`,`${esc(EX[ex].n)}: your best set yet. +25 XP`,'pr');if(art){art.classList.remove('prfx');void art.offsetWidth;art.classList.add('prfx')}}
    else if(cleared){Sfx.play('clear')}else Sfx.play('set');
+   if(cleared&&art&&!st.noNext){const nx=art.nextElementSibling;if(nx&&nx.classList.contains('ex')&&!nx.classList.contains('open')){nx.classList.add('open');ui.open[nx.dataset.k]=true;const hd=nx.querySelector('.exhead');hd&&hd.setAttribute('aria-expanded','true')}}
    if(cleared&&art){art.classList.remove('cleared');void art.offsetWidth;art.classList.add('cleared');if(!isPR)toast(`${svgTick}<span>${esc(EX[ex].n)} cleared</span>`)}}
   else{Sfx.play('unset');const art=b.closest('.ex');art&&art.classList.remove('cleared');updateHUD()}return}
  if(a==='check'){const lg=logOf(ui.date);lg.checks[b.dataset.c]=!lg.checks[b.dataset.c];b.setAttribute('aria-pressed',!!lg.checks[b.dataset.c]);save(ui.date);updateHUD();if(lg.checks[b.dataset.c]){xpFloat(b,'+2 XP');Sfx.play(b.dataset.c.startsWith('penalty-')?'clear':'check');b.classList.remove('pulse');void b.offsetWidth;b.classList.add('pulse')}else Sfx.play('unset');return}
@@ -1309,6 +1356,11 @@ document.addEventListener('click',e=>{
  if(a==='gsync'){Drive.ok()&&Drive.hasVis()?Drive.sync(true):Drive.upgrade();return}
  if(a==='gout'){Drive.signOut();render();return}
  if(a==='fileout'){backupSheet();return}
+ if(a==='tickall'){const dk=dayKey(ui.date),sx=S[dk],lg=logOf(ui.date),keys=b.dataset.sec==='wu'?['wu-gen',...WU[sx.wu].items.map(i=>'wu-'+i[0])]:COOL[sx.cool].map(i=>'cool-'+i[0]);const all=keys.every(k=>lg.checks[k]);keys.forEach(k=>{lg.checks[k]=!all});save(ui.date);Sfx.play(all?'unset':'clear');const y=scrollY;render();scrollTo(0,y);return}
+ if(a==='autonext'){st.noNext=!st.noNext;save('meta');render();return}
+ if(a==='passsheet'){passSheet();return}
+ if(a==='passgo'){const n=+document.getElementById('passn').value||3,t=iso(new Date()),e=new Date();e.setDate(e.getDate()+Math.min(7,Math.max(1,n))-1);st.pass=(st.pass||[]).concat([{from:t,to:iso(e)}]);save('meta');Drive.auto(true);document.getElementById('sheet').classList.remove('on');render();toast('<span>Rest pass on. Get well, travel safe.</span>');return}
+ if(a==='passend'){const td=iso(new Date()),y=new Date();y.setDate(y.getDate()-1);st.pass=(st.pass||[]).map(x=>(td>=x.from&&td<=x.to)?Object.assign({},x,{to:iso(y)}):x).filter(x=>x.to>=x.from);save('meta');Drive.auto(true);render();toast('<span>Welcome back.</span>');return}
  if(a==='info'){ui.info[b.dataset.i]=!ui.info[b.dataset.i];const y=scrollY;render();scrollTo(0,y);return}
  if(a==='levelup'){const ex=b.dataset.ex,u=UP[ex];if(!u)return;st.up=st.up||{};st.up[ex]={to:u.to,at:ui.date};const before=game();save('meta');Drive.auto(true);Sfx.play('pr');render();sysNote('Level up',esc(EX[ex].n)+' to '+esc(EX[u.to].n)+'. New exercise, new challenge.','pr');return}
  if(a==='uplater'){const ex=b.dataset.ex;st.upLater=st.upLater||{};st.upLater[ex]=ui.date;save('meta');render();toast('<span>Okay. It will ask again next session.</span>');return}
