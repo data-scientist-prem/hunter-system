@@ -514,7 +514,7 @@ const DLET={upper:'U',lower:'L',active:'A',push:'P',pull:'P',legs:'L',rest:'R'};
 
 /* ---------- state ---------- */
 const KEY='ulppl-log-v1';
-const APP_VER='hs-v13 (30 Nov 2026)';
+const APP_VER='hs-v13d (30 Nov 2026, diagnostics)';
 const iso=d=>{const z=new Date(d);return z.getFullYear()+'-'+String(z.getMonth()+1).padStart(2,'0')+'-'+String(z.getDate()).padStart(2,'0')};
 const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const monday=d=>{const z=new Date(d);z.setHours(0,0,0,0);z.setDate(z.getDate()-((z.getDay()+6)%7));return z};
@@ -1414,6 +1414,46 @@ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostnam
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 Drive.boot();
 }
+</script>
+<script id="hs-diag">
+(function(){try{
+const P=document.createElement('div');P.id='hsdiag';
+P.style.cssText='position:fixed;top:80px;left:6px;right:6px;z-index:99999;background:rgba(0,0,0,.92);color:#7CFC9A;font:11px/1.35 monospace;padding:8px;border:1px solid #7CFC9A;border-radius:8px;white-space:pre-wrap;word-break:break-all';
+const pre=document.createElement('div');P.appendChild(pre);
+const row=document.createElement('div');row.style.cssText='display:flex;gap:6px;margin-top:6px;flex-wrap:wrap';
+function btn(t,f){const b=document.createElement('button');b.textContent=t;b.style.cssText='background:#123;color:#fff;border:1px solid #7CFC9A;border-radius:6px;padding:6px 8px;font:12px monospace';b.onclick=f;row.appendChild(b)}
+P.appendChild(row);
+const probe=document.createElement('div');probe.style.cssText='position:absolute;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+function r(n){return Math.round(n*10)/10}
+function m(){
+ const vv=window.visualViewport||{};const nav=document.getElementById('tabs');const nr=nav?nav.getBoundingClientRect():{top:0,bottom:0,height:0};
+ const cs=getComputedStyle(probe);const ver=(window.APP_VER||document.documentElement.dataset.v||'?');
+ const meta=document.querySelector('meta[name=viewport]').content;
+ const sh=screen.height,sw=screen.width,d=devicePixelRatio;
+ const vis=(vv.offsetTop||0)+(vv.height||innerHeight);
+ pre.textContent=
+ 'DIAG hs-v13d (temporary)\n'+
+ 'meta: '+meta+'\n'+
+ 'dpr '+d+' | screen '+sw+'x'+sh+' css ('+Math.round(sw*d)+'x'+Math.round(sh*d)+' px)\n'+
+ 'inner '+innerWidth+'x'+innerHeight+' | outer '+outerWidth+'x'+outerHeight+'\n'+
+ 'docEl.client '+document.documentElement.clientWidth+'x'+document.documentElement.clientHeight+'\n'+
+ 'visualViewport h '+r(vv.height||0)+' top '+r(vv.offsetTop||0)+' scale '+r(vv.scale||1)+'\n'+
+ 'safe-area t/r/b/l '+cs.paddingTop+' '+cs.paddingRight+' '+cs.paddingBottom+' '+cs.paddingLeft+'\n'+
+ 'nav top '+r(nr.top)+' bottom '+r(nr.bottom)+' h '+r(nr.height)+'\n'+
+ 'visible bottom (vv) '+r(vis)+' | nav bottom minus visible = '+r(nr.bottom-vis)+'\n'+
+ 'scrollY '+r(scrollY)+' | page h '+document.documentElement.scrollHeight+'\n'+
+ 'display-mode standalone '+matchMedia('(display-mode: standalone)').matches+' fullscreen '+matchMedia('(display-mode: fullscreen)').matches+' browser '+matchMedia('(display-mode: browser)').matches+'\n'+
+ 'twa2 '+localStorage.getItem('hs-twa2')+' | UA '+(navigator.userAgent.match(/Chrome\/[\d.]+/)||['?'])[0]+' Android '+((navigator.userAgent.match(/Android [\d.]+/)||['?'])[0]);
+}
+btn('Refresh',m);
+btn('Lift nav',()=>{const nav=document.getElementById('tabs');const vv=window.visualViewport;const diff=nav.getBoundingClientRect().bottom-((vv.offsetTop||0)+vv.height);nav.style.bottom=Math.max(0,diff)+'px';setTimeout(m,100)});
+btn('Reset nav',()=>{document.getElementById('tabs').style.bottom='';setTimeout(m,100)});
+btn('cover ON',()=>{document.querySelector('meta[name=viewport]').content='width=device-width,initial-scale=1,viewport-fit=cover';setTimeout(m,300)});
+btn('cover OFF',()=>{document.querySelector('meta[name=viewport]').content='width=device-width,initial-scale=1';setTimeout(m,300)});
+btn('Close',()=>P.remove());
+document.body.appendChild(probe);document.body.appendChild(P);
+m();setTimeout(m,1500);addEventListener('resize',m);if(window.visualViewport)visualViewport.addEventListener('resize',m);
+}catch(e){}})();
 </script>
 </body>
 </html>
