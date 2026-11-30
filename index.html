@@ -257,6 +257,18 @@ svg .fo{animation:flk1 1.15s ease-in-out infinite}svg .fi{animation:flk2 .8s eas
 .badge.locked{opacity:.45}.badge.locked svg{filter:grayscale(1)}
 .wkdots{display:flex;gap:6px;margin-top:8px}.wkdots span{flex:1;height:10px;border-radius:5px;background:var(--sunk)}.wkdots span.on{background:var(--c)}
 @media(prefers-reduced-motion:reduce){.xpfloat,.conf,.cbox,.cbox .bigflame{animation:none!important}.conf{display:none}}
+/* 30 Nov (release 2): player card, info chips, level-up */
+.pcard{display:grid;grid-template-columns:104px minmax(0,1fr);gap:14px;align-items:center;margin-top:10px;padding:14px;border-radius:16px;background:var(--surface);border:1px solid var(--line)}
+.pav{background:none;border:0;padding:0;line-height:0;min-height:0}
+.prow1{display:flex;align-items:center;gap:10px}.plv{font-size:26px;line-height:1.1}.pname{font-size:14px;opacity:.75;margin:2px 0 8px}
+.pxp{height:12px;border-radius:7px;background:var(--sunk);overflow:hidden}.pxp i{display:block;height:100%;background:var(--xp)}.pxpt{font-size:13px;margin-top:4px;opacity:.8}
+.pstats{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chiprow{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}
+.ichip{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:2px 10px 2px 4px;border-radius:99px;border:1px solid var(--line);background:var(--sunk);color:var(--ink);font-size:13px;font-weight:700}
+.ichip i{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--blue);color:#fff;font-style:italic;font-family:Georgia,serif;font-size:14px}
+.infobox{margin:6px 0;padding:10px 12px;border-radius:10px;background:var(--sunk);border-left:4px solid var(--blue);font-size:15px}.infobox p{margin:4px 0 0}
+.levelup{margin:10px 0;padding:12px;border-radius:12px;border:2px solid var(--green);background:var(--sunk)}.levelup h3{margin:2px 0 4px;font-size:22px}
+.tag.ss{background:var(--blue);color:#fff;border-color:transparent}.tag.cpt{background:var(--amber);color:#1b1300;border-color:transparent}
 /* 30 Nov: backup sheet, notes */
 .notei{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--sunk)}
 #bktxt{background:var(--sunk);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px}
@@ -496,7 +508,7 @@ const DLET={upper:'U',lower:'L',active:'A',push:'P',pull:'P',legs:'L',rest:'R'};
 
 /* ---------- state ---------- */
 const KEY='ulppl-log-v1';
-const APP_VER='hs-v9 (30 Nov 2026)';
+const APP_VER='hs-v10 (30 Nov 2026)';
 const iso=d=>{const z=new Date(d);return z.getFullYear()+'-'+String(z.getMonth()+1).padStart(2,'0')+'-'+String(z.getDate()).padStart(2,'0')};
 const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const monday=d=>{const z=new Date(d);z.setHours(0,0,0,0);z.setDate(z.getDate()-((z.getDay()+6)%7));return z};
@@ -504,7 +516,7 @@ let st;
 try{st=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){st=null}
 if(!st||typeof st!=='object')st={start:iso(monday(new Date())),logs:{},body:[],u:0};
 st.logs=st.logs||{};st.body=st.body||[];
-let ui={tab:'today',date:iso(new Date()),open:{}};
+let ui={tab:'today',date:iso(new Date()),open:{},info:{}};
 let saveT=null;
 let syncMsg='Saved on this phone';
 const save=k=>{const now=Date.now();st.u=now;
@@ -612,12 +624,12 @@ function buildSummary(){
  for(const d of ds)for(const e in st.logs[d].sets||{})for(const x of st.logs[d].sets[e]||[])if(x&&x.d&&+x.w){const b=best[e];if(!b||+x.w>b.w||(+x.w===b.w&&+x.r>b.r))best[e]={w:+x.w,r:+x.r,date:d}}
  const copy=Object.assign({},st);delete copy.photo;
  return{_app:'Hunter System',_ver:APP_VER,_savedAt:new Date().toISOString(),
-  _summary:{level:g.lvl,rank:g.rank.r,xp:g.xp,streak:g.streak,bestStreak:g.best,freezes:g.freezes,prs:g.prs,sessions:g.sessions,stats:g.stats,week:weekInfo(iso(new Date())),recent,bestSets:best,body:st.body,openNotes:st.notes||[]},
+  _summary:{level:g.lvl,rank:g.rank.r,xp:g.xp,streak:g.streak,bestStreak:g.best,freezes:g.freezes,prs:g.prs,sessions:g.sessions,stats:g.stats,week:weekInfo(iso(new Date())),recent,bestSets:best,body:st.body,openNotes:st.notes||[],levelUps:st.up||{},checkpoints:Object.keys(CP).map(e=>({ex:e,reached:cpDate(e)})).filter(x=>x.reached)},
   state:copy}}
 function mergeState(o){ // newest wins, per training day and for settings
  if(!o||typeof o!=='object'||typeof o.logs!=='object')return false;
  for(const d in o.logs){if(!/^\d{4}-\d{2}-\d{2}$/.test(d))continue;const r=o.logs[d],l=st.logs[d];if(!l||(r.u||0)>(l.u||0))st.logs[d]=JSON.parse(JSON.stringify(r))}
- if((o.metaU||0)>(st.metaU||0)||!st.metaU){if(o.start)st.start=o.start;if(Array.isArray(o.body))st.body=o.body;if(Array.isArray(o.notes))st.notes=o.notes;st.ramp=!!o.ramp;if(o.mode)st.mode=o.mode;if(o.name)st.name=o.name;if(o.photo&&String(o.photo).startsWith('data:image/'))st.photo=o.photo;if(o.frame)st.frame=o.frame;if(o.av)st.av=o.av;st.metaU=o.metaU||st.metaU||0}
+ if((o.metaU||0)>(st.metaU||0)||!st.metaU){if(o.start)st.start=o.start;if(Array.isArray(o.body))st.body=o.body;if(Array.isArray(o.notes))st.notes=o.notes;if(o.up&&typeof o.up==='object')st.up=o.up;if(o.upLater&&typeof o.upLater==='object')st.upLater=o.upLater;st.ramp=!!o.ramp;if(o.mode)st.mode=o.mode;if(o.name)st.name=o.name;if(o.photo&&String(o.photo).startsWith('data:image/'))st.photo=o.photo;if(o.frame)st.frame=o.frame;if(o.av)st.av=o.av;st.metaU=o.metaU||st.metaU||0}
  else if(Array.isArray(o.body)){for(const b of o.body)if(!st.body.find(x=>x.d===b.d))st.body.push(b)}
  try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}return true}
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -793,13 +805,13 @@ const BADGES=[
  {id:'s50',n:'Iron Habit',t:'Clear 50 quests',c:'#ffa94d',f:g=>g.sessions>=50}
 ];
 function sessionStats(ds){
- const dk=dayKey(ds),s=S[dk],w=weekInfo(ds),lg=st.logs[ds]||{},ck=lg.checks||{},sets=lg.sets||{};
+ const dk=dayKey(ds),s=S[dk],pl=planOf(dk,ds),w=weekInfo(ds),lg=st.logs[ds]||{},ck=lg.checks||{},sets=lg.sets||{};
  const out={total:0,done:0,sec:{}};if(!s||dk==='rest')return out;
  const add=(sec,t,d)=>{out.sec[sec]=out.sec[sec]||[0,0];out.sec[sec][0]+=d;out.sec[sec][1]+=t};
  if(dk==='active'){add('cardio',1,s.cardio.ids.some(id=>ck[dk+'-cardio-'+id])?1:0);s.mob.forEach(([id])=>add('mob',1,ck['mob-'+id]?1:0))}
  else{const wu=WU[s.wu];add('wu',1,ck['wu-gen']?1:0);wu.items.forEach(([id])=>add('wu',1,ck['wu-'+id]?1:0));
-  s.lifts.forEach(l=>{const n=setsFor(l.sets,w.ph);add('lifts',n,liftDone(lg,l,n))});
-  s.core.forEach(l=>{const n=setsFor(l.sets,w.ph==='ramp'?'build':w.ph);add('core',n,liftDone(lg,l,n))});
+  pl.lifts.forEach(l=>{const n=setsFor(l.sets,w.ph);add('lifts',n,liftDone(lg,l,n))});
+  pl.core.forEach(l=>{const n=setsFor(l.sets,w.ph==='ramp'?'build':w.ph);add('core',n,liftDone(lg,l,n))});
   add('cardio',1,s.cardio.ids.some(id=>ck['cardio-'+id])?1:0);
   COOL[s.cool].forEach(([id])=>{out.sec.cool=out.sec.cool||[0,0];out.sec.cool[1]++;if(ck['cool-'+id])out.sec.cool[0]++})}
  for(const k in out.sec)if(k!=='cool'){out.done+=out.sec[k][0];out.total+=out.sec[k][1]}
@@ -979,6 +991,40 @@ function swapSheet(ex,k){const lg=logOf(ui.date),cur=swapOf(lg,ex),opts=[[ex,'Th
  <button class="big ghostbig" data-act="sheetclose">Cancel</button></div>`;
  el.classList.add('on');Sfx.play('open');setTimeout(()=>{const f=el.querySelector('.swapopt.cur')||el.querySelector('.swapopt');f&&f.focus()},60)}
 /* ---------- render: today ---------- */
+/* ---------- plain-language glossary (30 Nov 2026): tap the small i chip to read it in place ---------- */
+const GLOSS={ // key per exercise card, so only the tapped card opens
+
+ ss:['Superset','Two exercises done back to back with no rest in between. Do one set of the first exercise (A1), go straight to the second (A2), then rest. It saves time. Here the pair is biceps and triceps, which do not tire each other, so you lose no strength.'],
+ rir:['In reserve (RIR)','How many more clean reps you could still do when you stop the set. "2 in reserve" means stop with about 2 reps left in the tank, not at failure. It is hard but safe.'],
+ rest:['Rest','The pause after each set before the next one. The timer starts when you mark a set done. Long rests (2 to 2.5 min) for heavy lifts, short ones (1 min) for small muscles.'],
+ dbl:['Add weight','Double progression: stay at the same weight until you hit the top reps on every set. When you do, add the smallest weight step next session. Your last session hit the top, so it is time.'],
+ cp:['Checkpoint','A strength target that tells you when an exercise has become too easy. When you meet it, the app unlocks the next, harder exercise for your following session. You choose when to switch.'],
+ deload:['Deload week','Every 9th week you do half the sets with lighter weights. Fatigue clears, joints recover and you come back stronger. It is planned, not a lost week.'],
+ ramp:['Ramp-up sets','Light warm-up sets before your first heavy exercise: 10 reps at about half the weight, then 5 at about 75%. They are not logged.']};
+const infoChip=(k,label,sc)=>`<button class="ichip" data-act="info" data-i="${sc}|${k}" aria-expanded="${!!ui.info[sc+'|'+k]}"><i aria-hidden="true">i</i>${esc(label||GLOSS[k][0])}</button>`;
+const infoBox=(sc,ks)=>ks.filter(k=>ui.info[sc+'|'+k]).map(k=>`<div class="infobox" role="note"><b>${esc(GLOSS[k][0])}</b><p>${esc(GLOSS[k][1])}</p></div>`).join('');
+const planOf=(dk,ds)=>{const S0=S[dk];if(!S0.lifts)return S0;const up=st.up||{},map=l=>{const u=up[l.ex];if(u&&u.at<=ds&&UP[l.ex])return Object.assign({},l,{ex:UP[l.ex].to,sets:UP[l.ex].sets,lo:UP[l.ex].lo,hi:UP[l.ex].hi,rir:UP[l.ex].rir,rest:UP[l.ex].rest,from:l.ex});return l};
+ return Object.assign({},S0,{lifts:S0.lifts.map(map),core:(S0.core||[]).map(map)})};
+// next exercise on the ladder: sets, reps, rest and a starting hint
+const UP={goblet:{to:'bbsquat',sets:3,lo:6,hi:8,rir:2,rest:150,hint:'Start with the empty 20 kg bar for 3 × 8, then add weight.'},
+ dbrdl:{to:'bbrdl',sets:3,lo:6,hi:8,rir:2,rest:150,hint:'Start light with the bar plus small plates, back flat.'},
+ closepd:{to:'assistpull',sets:3,lo:6,hi:10,rir:2,rest:120,hint:'Set the machine so you finish 6 to 10 clean reps, then reduce the assistance.'},
+ assistpull:{to:'pullup',sets:3,lo:3,hi:6,rir:1,rest:150,hint:'Do as many strict reps as you can per set.'},
+ dbbench:{to:'bbbench',sets:3,lo:6,hi:8,rir:2,rest:150,hint:'Start with the empty bar and use the safety arms.'},
+ split:{to:'bulgarian',sets:2,lo:8,hi:12,rir:2,rest:90,hint:'Start with bodyweight, then add dumbbells.'},
+ deadbug:{to:'rollout',sets:3,lo:6,hi:10,rir:2,rest:60,hint:'Start from your knees with a short range.'},
+ plank:{to:'rollout',sets:3,lo:6,hi:10,rir:2,rest:60,hint:'Replaces one plank set. Start from your knees with a short range.'},
+ legpullin:{to:'hangknee',sets:3,lo:8,hi:12,rir:2,rest:60,hint:'Hang from the bar, knees up, no swing.'}};
+// machine-readable checkpoints: n sets of at least r reps (or seconds) at w kg or more; wbw = share of body weight; wmax = assistance limit
+const CP={goblet:{n:3,r:12,w:25,t:'3 sets of 12 at 25 kg or more'},dbrdl:{n:3,r:12,w:20,t:'3 sets of 12 at 20 kg or more per dumbbell'},closepd:{n:3,r:10,wbw:.75,t:'3 sets of 10 at 75% of your body weight'},
+ assistpull:{n:3,r:8,wmax:10,t:'3 sets of 8 with 10 kg of assistance or less'},dbbench:{n:3,r:8,w:27.5,t:'3 sets of 8 at 27.5 kg or more per dumbbell'},split:{n:2,r:12,w:12.5,t:'2 sets of 12 per leg at 12.5 kg or more'},
+ deadbug:{n:3,r:10,w:0,t:'3 sets of 10 per side, slow and controlled'},plank:{n:3,r:60,w:0,t:'3 holds of 60 seconds'},legpullin:{n:3,r:15,w:0,t:'3 sets of 15, strict with no swing'}};
+const bodyKg=()=>{const b=[...st.body].filter(x=>+x.w).sort((a,b)=>a.d<b.d?1:-1)[0];return b?+b.w:72.5};
+const cpMetOn=(ex,ds)=>{const c=CP[ex];if(!c)return false;const sets=(st.logs[ds]&&st.logs[ds].sets&&st.logs[ds].sets[ex])||[];
+ const need=c.wbw?c.wbw*bodyKg():c.w||0;return sets.filter(x=>x&&x.d&&+x.r>=c.r&&(c.wmax!=null?(+x.w||0)<=c.wmax:(+x.w||0)>=need)).length>=c.n};
+// first day a checkpoint was met for this exercise (null if never)
+const cpDate=ex=>{if(!CP[ex]||(st.up&&st.up[ex]))return null;return Object.keys(st.logs).sort().find(d=>cpMetOn(ex,d))||null};
+function partnerOf(l,ds){const dk=dayKey(ds),other=l.ss[0]+(l.ss[1]==='1'?'2':'1'),p=(S[dk].lifts||[]).find(x=>x.ss===other);return p?EX[swapOf(st.logs[ds],p.ex)]:null}
 function liftRow(l,i,ph,ds,log){
  const id=swapOf(log,l.ex),sw=id!==l.ex,L0=l;l=Object.assign({},l,{ex:id});
  const e=EX[id],n0=setsFor(l.sets,ph),rir=rirFor(l.rir,ph),k=L0.ex+'#'+i,open=ui.open[k];
@@ -986,14 +1032,23 @@ function liftRow(l,i,ph,ds,log){
  const saved=(log.sets&&log.sets[id])||[];const last=lastFor(id,ds);
  const unit=l.unit||'';const isTime=unit.startsWith('s');const noW=isTime||['deadbug','legpullin','pushup','closepush','benchdip','revcrunch','legraise'].includes(id);
  const reps=l.lo===l.hi?l.lo:l.lo+'–'+l.hi;
- const meta=`${n} × ${reps}${isTime?' s':''}${unit&&!isTime?' '+unit:''}${unit.includes('side')&&isTime?' per side':''}${l.rir!=null&&!isTime?', '+rir+' in reserve':''}${l.rest?', rest '+restTxt(l.rest):''}`;
+ const pn=l.ss?partnerOf(l,ds):null;
+ const meta=`${n} × ${reps}${isTime?' s':''}${unit&&!isTime?' '+unit:''}${unit.includes('side')&&isTime?' per side':''}${l.rir!=null&&!isTime?', '+rir+' in reserve':''}${l.ss==='A1'?', no rest: go straight to '+(pn?pn.n:'the next exercise'):l.rest?', rest '+restTxt(l.rest):''}`;
+ const cpd=CP[L0.ex]&&!sw?cpDate(L0.ex):null,up=UP[L0.ex];
+ const luOn=!!(cpd&&cpd<ds&&up&&!sw&&!(st.upLater&&st.upLater[L0.ex]===ds));
  let tags='';
  if(sw)tags+=`<span class="tag sw">Swapped from ${esc(EX[L0.ex].n)}${preSw?`: ${preSw} set${preSw>1?'s':''} already done there`:''}</span>`;
- if(l.ss)tags+=`<span class="tag">Superset ${l.ss}: ${l.ss==='A1'?'then go straight to the next':'rest after this one'}</span>`;
+ if(l.ss)tags+=`<span class="tag ss">Superset ${l.ss==='A1'?'1 of 2':'2 of 2'}${pn?' with '+esc(pn.n):''}</span>`;
+ if(luOn)tags+=`<span class="tag go">Level up ready</span>`;
+ if(l.from)tags+=`<span class="tag go">Level-up from ${esc(EX[l.from].n)}</span>`;
+ if(cpd&&cpd===ds&&up)tags+=`<span class="tag cpt">Checkpoint reached today. Level-up unlocks next session</span>`;
  if(ready(l,ph,ds))tags+=`<span class="tag go">Hit the top last time: add weight</span>`;
  if(last&&!isTime){const b=last.sets.filter(x=>x.d).map(x=>(x.w?x.w+'×':'')+x.r).join(', ');if(b)tags+=`<span class="tag">Last: ${esc(b)}</span>`}
+ const chips=[l.ss?infoChip('ss','Superset?',k):'',(l.rir!=null&&!isTime)?infoChip('rir','In reserve?',k):'',ready(l,ph,ds)?infoChip('dbl','Add weight?',k):'',(cpd&&cpd===ds)?infoChip('cp','Checkpoint?',k):''].filter(Boolean);
+ const luBlock=luOn?`<div class="levelup"><span class="syslabel">Level up ready</span><h3>${esc(EX[up.to].n)} is next</h3><p>You passed the checkpoint on ${esc(fmtD(cpd))} (${esc(CP[L0.ex].t)}). Step up when your form is clean on every rep.</p><p class="note">${esc(up.hint)}</p><div class="row2"><button class="btn" data-act="levelup" data-ex="${L0.ex}">Level up now</button><button class="btn ghost" data-act="uplater" data-ex="${L0.ex}">Not today</button></div><p class="note">The plan swaps to ${esc(EX[up.to].n)} from today. Your history stays under ${esc(EX[L0.ex].n)}.</p></div>`:'';
+ const infos=(chips.length?`<div class="chiprow">${chips.join('')}</div>${infoBox(k,['ss','rir','dbl','cp'])}`:'');
  const swb=SWAP[L0.ex]?`<div class="swaprow"><button class="swapbtn" data-act="swapex" data-ex="${L0.ex}" data-k="${k}">${svgSwap}<span>${sw?'Swap again':'Machine taken? Swap'}</span></button>${sw?`<button class="linkbtn" data-act="unswap" data-ex="${L0.ex}" data-k="${k}">Back to ${esc(EX[L0.ex].n)}</button>`:''}</div>`:'';
- let rows=swb+`<div class="setlbl"><span></span><span>${noW?'':'kg'}</span><span>${isTime?'seconds':'reps'}</span><span>done</span></div>`;
+ let rows=infos+swb+`<div class="setlbl"><span></span><span>${noW?'':'kg'}</span><span>${isTime?'seconds':'reps'}</span><span>done</span></div>`;
  for(let s=0;s<n;s++){
   const v=saved[s]||{},pv=last&&last.sets[s]||{};
   rows+=`<div class="setrow"><label for="w-${k}-${s}">Set ${s+1}</label>
@@ -1003,21 +1058,29 @@ function liftRow(l,i,ph,ds,log){
  }
  return `<article class="ex${open?' open':''}${ui.swapAnim===k?' swapin':''}" data-k="${k}">
  <button class="exhead" data-act="toggle" data-k="${k}" aria-expanded="${!!open}">${img(l.ex,0,'thumb','')}<div><div class="exname">${esc(e.n)}</div><div class="exmeta">${esc(meta)}</div><div class="exmeta">${esc(e.p.join(', '))}</div>${tags}</div><span class="chev">${svgChev}</span></button>
- <div class="sets">${rows}</div><div class="detail">${detail(l.ex)}</div></article>`;
+ ${luBlock}<div class="sets">${rows}</div><div class="detail">${detail(l.ex)}</div></article>`;
 }
 function checkRow(id,dose,ckey,log){
  const e=EX[id],k='c#'+ckey,on=log.checks&&log.checks[ckey],open=ui.open[k];
  return `<article class="ex${open?' open':''}"><div class="check"><button class="cbtn" data-act="toggle" data-k="${k}" aria-expanded="${!!open}">${img(id,0,'thumb','')}<div><div class="exname">${esc(e.n)}</div><div class="exmeta">${esc(dose)}. Tap for form</div></div></button>
  <button class="checkbtn" data-act="check" data-c="${esc(ckey)}" aria-pressed="${!!on}" aria-label="Mark ${esc(e.n)} done">${svgTick}</button></div><div class="detail">${detail(id)}</div></article>`;
 }
+function playerCard(g){
+ const pc=Math.round(g.into/g.need*100);
+ return `<section class="pcard" aria-label="Your hunter card"><button class="pav" data-go="progress" aria-label="Open status">${avatar(104,g,frameOf(g))}</button>
+ <div class="pinfo"><div class="prow1"><span class="rank" style="--rc:${g.rank.c};min-width:30px;height:30px;font-size:18px">${g.rank.r}</span><b class="plv">Level ${g.lvl}</b></div>
+ <div class="pname">${esc(st.name||'Hunter')}</div>
+ <div class="pxp"><i style="width:${pc}%"></i></div><div class="pxpt">${g.into} / ${g.need} XP to level ${g.lvl+1}</div>
+ <div class="pstats"><span class="pill flame${g.pending?' dim':''}">${FLAME}<span class="num">${g.streak}</span> day streak</span>${g.freezes?`<span class="pill">${ICE}${g.freezes} freeze${g.freezes>1?'s':''}</span>`:''}</div></div></section>`}
 function today(){
- const ds=ui.date,dk=dayKey(ds),s=S[dk],w=weekInfo(ds),log=st.logs[ds]||{};
+ const ds=ui.date,dk=dayKey(ds),s=S[dk],pl=planOf(dk,ds),w=weekInfo(ds),log=st.logs[ds]||{};
  const mon=monday(parse(ds));
  let plates='';
  for(let i=0;i<7;i++){const d=new Date(mon);d.setDate(mon.getDate()+i);const di=iso(d),k=dayKey(di),sel=di===ds,dn=st.logs[di]&&st.logs[di].done;
   plates+=`<button class="plate${sel?' sel':''}" data-act="date" data-d="${di}" aria-label="${esc(fmtD(di))}: ${esc(S[k].t)}${dn?', done':''}" aria-pressed="${sel}"><span class="disc" style="--c:var(${S[k].c})">${dn?'<span class="tick">✓</span>':''}</span><small>${d.toLocaleDateString(undefined,{weekday:'short'})}<br>${d.getDate()}</small></button>`}
  const isToday=ds===iso(new Date());
- let h=`<div class="wrap"><div class="dateline"><b>${isToday?'Today, ':''}${esc(fmtD(ds))}</b><span class="sync" id="sync">${esc(syncMsg)}</span></div><div class="plates" role="group" aria-label="This week">${plates}</div></div>`;
+ const g0=game();
+ let h=`<div class="wrap">${playerCard(g0)}<div class="dateline"><b>${isToday?'Today, ':''}${esc(fmtD(ds))}</b><span class="sync" id="sync">${esc(syncMsg)}</span></div><div class="plates" role="group" aria-label="This week">${plates}</div></div>`;
  const g=game(),ss=sessionStats(ds),pc=ss.total?Math.round(ss.done/ss.total*100):0;
  const opts=Object.keys(S).map(k=>`<option value="${k}"${k===dk?' selected':''}>${esc(S[k].t)}</option>`).join('');
  h+=`<div class="hero" style="--day:var(${s.c});--dayink:${s.ink}"><div class="wrap"><span class="syslabel">${dk==='rest'?'Safe zone':dk==='active'?'Recovery quest':'Daily quest'}</span><h1>${esc(s.t)}</h1><p>${esc(s.focus)}</p><div class="chips">${s.dur?`<span class="chip">About ${s.dur} min</span>`:''}<span class="chip">Week ${w.n>0?w.n:'–'}</span><span class="chip">${esc(w.name)}</span>${log.done?'<span class="chip">Completed</span>':''}</div>
@@ -1046,8 +1109,8 @@ function today(){
  ${checkRow(wu.gen,'5 min easy, effort about 3–4 out of 10','wu-gen',log)}
  ${wu.items.map(([id,d])=>checkRow(id,d,'wu-'+id,log)).join('')}
  <p class="note">Then two ramp-up sets before your first exercise (and the second if it is a compound lift): 10 reps at about half your working weight, then 5 reps at about 75%. Skip ramp-ups for isolation exercises.</p></section>`;
- h+=`<section class="blk"><div class="blkhead"><h2>Main lifts</h2><span>${cntTxt(ss,'lifts')}</span></div>${s.lifts.map((l,i)=>liftRow(l,i,w.ph,ds,log)).join('')}</section>`;
- if(s.core.length)h+=`<section class="blk"><div class="blkhead"><h2>Core</h2><span>${cntTxt(ss,'core')}</span></div>${s.core.map((l,i)=>liftRow(l,'c'+i,w.ph==='ramp'?'build':w.ph,ds,log)).join('')}<p class="note">Core work builds and strengthens the abs. It does not burn belly fat directly; overall fat loss reveals them.</p></section>`;
+ h+=`<section class="blk"><div class="blkhead"><h2>Main lifts</h2><span>${cntTxt(ss,'lifts')}</span></div>${pl.lifts.map((l,i)=>liftRow(l,i,w.ph,ds,log)).join('')}</section>`;
+ if(s.core.length)h+=`<section class="blk"><div class="blkhead"><h2>Core</h2><span>${cntTxt(ss,'core')}</span></div>${pl.core.map((l,i)=>liftRow(l,'c'+i,w.ph==='ramp'?'build':w.ph,ds,log)).join('')}<p class="note">Core work builds and strengthens the abs. It does not burn belly fat directly; overall fat loss reveals them.</p></section>`;
  const cm=s.cardio,wk=Math.max(1,w.n);
  let mins=cm.mins;if(cm.mins==='15'&&wk>=5)mins='20';
  const hiit=dk==='push'&&wk>=9;
@@ -1065,7 +1128,7 @@ function week(){
  <div class="scroll"><table class="stack"><thead><tr><th>Day</th><th>Session</th><th>Main work</th><th>Core and cardio</th></tr></thead><tbody>`;
  const names=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
  for(const d of order){const k=DOW[d],s=S[k];
-  const main=s.lifts?s.lifts.map(l=>EX[l.ex].n+' '+l.sets+'×'+(l.lo===l.hi?l.lo:l.lo+'–'+l.hi)).join('; '):(k==='active'?'Mobility circuit':'Full rest');
+  const main=s.lifts?planOf(k,iso(new Date())).lifts.map(l=>EX[l.ex].n+' '+l.sets+'×'+(l.lo===l.hi?l.lo:l.lo+'–'+l.hi)).join('; '):(k==='active'?'Mobility circuit':'Full rest');
   const cc=[s.core&&s.core.length?s.core.map(l=>EX[l.ex].n).join(', '):'',s.cardio?s.cardio.mins+' min '+(k==='active'?'zone 2':s.cardio.mode.toLowerCase()):''].filter(Boolean).join('. ');
   h+=`<tr><td><span class="dot" style="--c:var(${s.c})"></span>${names[d]}</td><td><b>${esc(s.t)}</b></td><td>${esc(main)}</td><td>${esc(cc||'Steps and sleep')}</td></tr>`}
  h+=`</tbody></table></div></div>`;
@@ -1192,7 +1255,7 @@ const clk=ms=>new Date(ms).toLocaleTimeString([],{hour:'numeric',minute:'2-digit
 function schedAlerts(){const left=Math.max(0,Math.round((tEnd-Date.now())/1000));
  if(nOK())nShow('Resting: '+tLabel,{body:'Next set at '+clk(tEnd)+'. Tap to open.',silent:true,timestamp:tEnd});
 }
-function restEnded(){if(document.hidden&&nOK())nShow('Rest over',{body:tLabel+': next set. Tap to open.',vibrate:[300,120,300,120,300],requireInteraction:true,renotify:true,silent:false});else nClear()}
+function restEnded(){if(document.hidden&&nOK())nShow('Rest over',{body:tLabel+': next set. Tap to open.',vibrate:[600,200,600,200,600,200,600,200,600],requireInteraction:true,renotify:true,silent:false});else nClear()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)nClear();else if(tInt)schedAlerts()});
 function tick(){const left=Math.max(0,Math.round((tEnd-Date.now())/1000));tNum.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');tBar.style.width=(tTotal?left/tTotal*100:0)+'%';
  if(left<=0){clearInterval(tInt);tInt=null;tEl.classList.add('end');tLbl.textContent='Rest over. Next set.';beep();restEnded();setTimeout(()=>{if(!tInt)tEl.classList.remove('on','end')},6000)}}
@@ -1214,6 +1277,7 @@ document.addEventListener('click',e=>{
   if(v.d){const g=updateHUD(),isPR=(g.dayPR[ui.date]||[]).some(p=>p.ex===ex&&p.w==v.w&&p.r==v.r);xpFloat(b,isPR?'+35 XP':'+10 XP');try{navigator.vibrate&&navigator.vibrate(isPR?[30,40,30]:20)}catch(e){}
    b.classList.remove('pulse');void b.offsetWidth;b.classList.add('pulse');
    const art=b.closest('.ex'),all=art?[...art.querySelectorAll('button.done')]:[],cleared=all.length&&all.every(x=>x.getAttribute('aria-pressed')==='true');
+   const cpr=(CP[ex]&&!(st.up&&st.up[ex])&&cpMetOn(ex,ui.date)&&cpDate(ex)===ui.date&&!lg.cpSeen?.[ex]);if(cpr){lg.cpSeen=lg.cpSeen||{};lg.cpSeen[ex]=1;save(ui.date);setTimeout(()=>{Sfx.play('pr');sysNote('Checkpoint reached',esc(EX[ex].n)+': level-up unlocks next session.','pr');render()},isPR?1800:300)}
    if(isPR){Sfx.play('pr');sysNote(`${esc(v.w)} kg × ${esc(v.r)}`,`${esc(EX[ex].n)}: your best set yet. +25 XP`,'pr');if(art){art.classList.remove('prfx');void art.offsetWidth;art.classList.add('prfx')}}
    else if(cleared){Sfx.play('clear')}else Sfx.play('set');
    if(cleared&&art){art.classList.remove('cleared');void art.offsetWidth;art.classList.add('cleared');if(!isPR)toast(`${svgTick}<span>${esc(EX[ex].n)} cleared</span>`)}}
@@ -1245,6 +1309,9 @@ document.addEventListener('click',e=>{
  if(a==='gsync'){Drive.ok()&&Drive.hasVis()?Drive.sync(true):Drive.upgrade();return}
  if(a==='gout'){Drive.signOut();render();return}
  if(a==='fileout'){backupSheet();return}
+ if(a==='info'){ui.info[b.dataset.i]=!ui.info[b.dataset.i];const y=scrollY;render();scrollTo(0,y);return}
+ if(a==='levelup'){const ex=b.dataset.ex,u=UP[ex];if(!u)return;st.up=st.up||{};st.up[ex]={to:u.to,at:ui.date};const before=game();save('meta');Drive.auto(true);Sfx.play('pr');render();sysNote('Level up',esc(EX[ex].n)+' to '+esc(EX[u.to].n)+'. New exercise, new challenge.','pr');return}
+ if(a==='uplater'){const ex=b.dataset.ex;st.upLater=st.upLater||{};st.upLater[ex]=ui.date;save('meta');render();toast('<span>Okay. It will ask again next session.</span>');return}
  if(a==='bk-share'||a==='bk-dl'||a==='bk-copy'){const m=document.getElementById('bkmsg'),txt=JSON.stringify(st),name='hunter-system-backup-'+iso(new Date());
   if(a==='bk-share'){const f=new File([txt],name+'.txt',{type:'text/plain'});
    if(!(navigator.canShare&&navigator.canShare({files:[f]}))){m.textContent='This phone does not allow sharing a file from the app. Use Download or Copy as text.';return}
