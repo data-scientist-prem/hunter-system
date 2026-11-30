@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Hunter System</title>
 <meta name="description" content="Workout tracker with daily quests, ranks and Google Drive backup.">
 <meta name="theme-color" content="#060a14">
@@ -514,7 +514,7 @@ const DLET={upper:'U',lower:'L',active:'A',push:'P',pull:'P',legs:'L',rest:'R'};
 
 /* ---------- state ---------- */
 const KEY='ulppl-log-v1';
-const APP_VER='hs-v12 (30 Nov 2026)';
+const APP_VER='hs-v13 (30 Nov 2026)';
 const iso=d=>{const z=new Date(d);return z.getFullYear()+'-'+String(z.getMonth()+1).padStart(2,'0')+'-'+String(z.getDate()).padStart(2,'0')};
 const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const monday=d=>{const z=new Date(d);z.setHours(0,0,0,0);z.setDate(z.getDate()-((z.getDay()+6)%7));return z};
