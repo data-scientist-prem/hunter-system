@@ -257,6 +257,10 @@ svg .fo{animation:flk1 1.15s ease-in-out infinite}svg .fi{animation:flk2 .8s eas
 .badge.locked{opacity:.45}.badge.locked svg{filter:grayscale(1)}
 .wkdots{display:flex;gap:6px;margin-top:8px}.wkdots span{flex:1;height:10px;border-radius:5px;background:var(--sunk)}.wkdots span.on{background:var(--c)}
 @media(prefers-reduced-motion:reduce){.xpfloat,.conf,.cbox,.cbox .bigflame{animation:none!important}.conf{display:none}}
+/* 30 Nov: backup sheet, notes */
+.notei{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--sunk)}
+#bktxt{background:var(--sunk);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px}
+.btn[disabled]{opacity:.6}
 /* swaps (26 Nov) */
 .swaprow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:2px 0 6px}
 .swapbtn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border-radius:10px;border:1px dashed color-mix(in srgb,var(--day) 60%,var(--line));background:color-mix(in srgb,var(--day) 8%,var(--surface));color:var(--ink);font-weight:700;font-size:14px}
@@ -492,6 +496,7 @@ const DLET={upper:'U',lower:'L',active:'A',push:'P',pull:'P',legs:'L',rest:'R'};
 
 /* ---------- state ---------- */
 const KEY='ulppl-log-v1';
+const APP_VER='hs-v9 (30 Nov 2026)';
 const iso=d=>{const z=new Date(d);return z.getFullYear()+'-'+String(z.getMonth()+1).padStart(2,'0')+'-'+String(z.getDate()).padStart(2,'0')};
 const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const monday=d=>{const z=new Date(d);z.setHours(0,0,0,0);z.setDate(z.getDate()-((z.getDay()+6)%7));return z};
@@ -511,23 +516,27 @@ const save=k=>{const now=Date.now();st.u=now;
 const setSync=()=>{const el=document.getElementById('sync');if(el)el.textContent=syncMsg;const d=document.getElementById('drivestat');if(d)d.textContent=Drive.status()};
 /* ---------- Google Drive backup (app data folder, drive.appdata scope) ---------- */
 const Drive=(()=>{
- const CLIENT_ID='622420800940-0rd5dp6ha0u8n1uo6tum7c1187krr3d9.apps.googleusercontent.com',SCOPE='openid email https://www.googleapis.com/auth/drive.appdata',FILE='hunter-system.json',TK='hs-gtoken';
- let tok=null,busy=false,last=0,state='idle',err='';
+ const CLIENT_ID='622420800940-0rd5dp6ha0u8n1uo6tum7c1187krr3d9.apps.googleusercontent.com',SCOPE1='openid email https://www.googleapis.com/auth/drive.appdata',SCOPE2=SCOPE1+' https://www.googleapis.com/auth/drive.file',FILE='hunter-system.json',TK='hs-gtoken';
+ let tok=null,busy=false,last=0,state='idle',err='',vErr='';
+ const gs2=()=>localStorage.getItem('hs-gscope')==='2';
  try{tok=JSON.parse(localStorage.getItem(TK)||'null')}catch(e){}
  try{if(tok&&localStorage.getItem('hs-gconn')!=='1')localStorage.setItem('hs-gconn','1')}catch(e){}
  const ok=()=>!!(tok&&tok.exp>Date.now()+60000);
  const fmtT=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
  const conn=()=>localStorage.getItem('hs-gconn')==='1';
- const status=()=>CLIENT_ID.startsWith('__')?'Google Drive backup is not configured yet':busy?'Backing up to Google Drive…':state==='done'?`Auto backup on. Last backup ${fmtT(last)}${localStorage.getItem('hs-gemail')?' to '+localStorage.getItem('hs-gemail'):''}`:state==='err'?`Backup will retry: ${err}`:conn()?(ok()?'Auto backup on':state==='needtap'?'Google needs you to tap Reconnect once':'Auto backup on. Reconnects by itself when you open the app'):'Not connected to Google Drive';
+ const status0=()=>CLIENT_ID.startsWith('__')?'Google Drive backup is not configured yet':busy?'Backing up to Google Drive…':state==='done'?`Auto backup on. Last backup ${fmtT(last)}${localStorage.getItem('hs-gemail')?' to '+localStorage.getItem('hs-gemail'):''}`:state==='err'?`Backup will retry: ${err}`:conn()?(ok()?'Auto backup on':state==='needtap'?'Google needs you to tap Reconnect once':'Auto backup on. Reconnects by itself when you open the app'):'Not connected to Google Drive';
+ const status=()=>status0()+(gs2()?(vErr?' · Claude summary problem: '+vErr:' · Claude summary on'):(conn()?' · Claude summary needs one tap':''));
  const upd=()=>{syncMsg=state==='done'?`Backed up to Google Drive at ${fmtT(last)}`:tok&&ok()?'Google Drive connected':'Saved on this phone';setSync()};
- function go(silent){if(CLIENT_ID.startsWith('__')){toast('Google Drive backup is not configured yet');return}
+
+ function go(silent,up){if(CLIENT_ID.startsWith('__')){toast('Google Drive backup is not configured yet');return}
   const stt=Math.random().toString(36).slice(2),nonce=Math.random().toString(36).slice(2);sessionStorage.setItem('hs-oauth',stt);
   try{sessionStorage.setItem('hs-ui',JSON.stringify({tab:ui.tab,date:ui.date,y:scrollY}))}catch(e){}
-  const p=new URLSearchParams({client_id:CLIENT_ID,redirect_uri:location.origin+location.pathname,response_type:'token id_token',scope:SCOPE,include_granted_scopes:'true',state:stt,nonce});
+  const p=new URLSearchParams({client_id:CLIENT_ID,redirect_uri:location.origin+location.pathname,response_type:'token id_token',scope:(up||gs2())?SCOPE2:SCOPE1,include_granted_scopes:'true',state:stt,nonce});
   const em=localStorage.getItem('hs-gemail');if(em)p.set('login_hint',em);
   if(silent)p.set('prompt','none');else if(!conn())p.set('prompt','consent select_account');
   location.href='https://accounts.google.com/o/oauth2/v2/auth?'+p}
- function signIn(){go(false)}
+ function signIn(){go(false,true)}
+ function upgrade(){go(false,true)}
  // quiet re-sign-in: a quick bounce to Google and back, no taps, used when the 1-hour token has run out
  function silent(){if(!conn()||ok()||!navigator.onLine||CLIENT_ID.startsWith('__'))return false;
   const last=+sessionStorage.getItem('hs-silent')||0;if(Date.now()-last<10*60*1000)return false;
@@ -555,9 +564,21 @@ Content-Type: application/json
 ${body}
 --${b}--`})}
    await syncAv();
+   await syncVisible();
    state='done';last=Date.now();if(loud)toast('Backed up to Google Drive')}
   catch(e){state='err';err=e.message||'network';if(loud)toast('Drive sync failed: '+err)}
   busy=false;upd();if(ui.tab==='guide')render()}
+
+ async function syncVisible(){if(!gs2())return;
+  try{const find=async q=>((await(await api('https://www.googleapis.com/drive/v3/files?'+new URLSearchParams({q,fields:'files(id)',spaces:'drive'}))).json()).files||[])[0];
+   let fid=localStorage.getItem('hs-fid');
+   if(!fid){const f=await find("mimeType='application/vnd.google-apps.folder' and name='Hunter System Data' and trashed=false");
+    fid=f?f.id:(await(await api('https://www.googleapis.com/drive/v3/files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'Hunter System Data',mimeType:'application/vnd.google-apps.folder'})})).json()).id;localStorage.setItem('hs-fid',fid)}
+   const VF='hunter-progress.json',f=await find(`'${fid}' in parents and name='${VF}' and trashed=false`),body=JSON.stringify(buildSummary());
+   if(f)await api(`https://www.googleapis.com/upload/drive/v3/files/${f.id}?uploadType=media`,{method:'PATCH',headers:{'Content-Type':'application/json'},body});
+   else{const b='hsv'+Date.now();await api('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({name:VF,parents:[fid],mimeType:'application/json'})}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${b}--`})}
+   vErr=''}
+  catch(e){vErr=e.message||'error';if(/404/.test(vErr))localStorage.removeItem('hs-fid')}}
  async function syncAv(){const AF='hunter-avatars.json';
   const q=new URLSearchParams({spaces:'appDataFolder',q:`name='${AF}'`,fields:'files(id,appProperties)'});
   const f=((await(await api('https://www.googleapis.com/drive/v3/files?'+q)).json()).files||[])[0];
@@ -573,7 +594,7 @@ ${body}
    if(good){tok={t:h.get('access_token'),exp:Date.now()+(+h.get('expires_in')||3600)*1000};
     let em='';try{const idt=h.get('id_token');if(idt){const pl=JSON.parse(atob(idt.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));if(pl.email){em=pl.email;localStorage.setItem('hs-gemail',pl.email)}}}catch(e){}
     if(!unlocked){checkOwner(em).then(okk=>{if(!okk){signOut();render();const m=document.getElementById('lockmsg');if(m)m.textContent='That Google account cannot open this app.'}});if(!em)return}
-    try{localStorage.setItem(TK,JSON.stringify(tok));localStorage.setItem('hs-gconn','1')}catch(e){}
+    try{localStorage.setItem(TK,JSON.stringify(tok));localStorage.setItem('hs-gconn','1');if((h.get('scope')||'').includes('drive.file'))localStorage.setItem('hs-gscope','2')}catch(e){}
     const first=!sessionStorage.getItem('hs-silent');restoreUI();sync(first);return}}
   else if(h.get('error')){history.replaceState(null,'',location.pathname+location.search);restoreUI();
    if(/interaction_required|login_required|consent_required|account_selection_required/.test(h.get('error'))){state='needtap';upd()}else toast('Google sign-in was cancelled');return}
@@ -581,12 +602,22 @@ ${body}
   upd();if(ok())sync();else silent()}
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(ok())sync();else silent()}});
  addEventListener('online',()=>{if(ok())sync();else silent()});
- return{ok,status,signIn,signOut,sync,auto,boot};
+ return{ok,status,signIn,upgrade,hasVis:gs2,signOut,sync,auto,boot};
 })();
+function buildSummary(){
+ const g=game(),ds=Object.keys(st.logs).sort(),best={};
+ const recent=ds.slice(-21).map(d=>{const lg=st.logs[d];let n=0,v=0;const lifts={};
+  for(const e in lg.sets||{})for(const x of lg.sets[e]||[])if(x&&x.d){n++;v+=(+x.w||0)*(+x.r||0);(lifts[e]=lifts[e]||[]).push((x.w?x.w+'x':'')+x.r)}
+  return{date:d,day:lg.day||DOW[parse(d).getDay()],done:!!lg.done,sets:n,volume:Math.round(v),swap:lg.swap||undefined,lifts}});
+ for(const d of ds)for(const e in st.logs[d].sets||{})for(const x of st.logs[d].sets[e]||[])if(x&&x.d&&+x.w){const b=best[e];if(!b||+x.w>b.w||(+x.w===b.w&&+x.r>b.r))best[e]={w:+x.w,r:+x.r,date:d}}
+ const copy=Object.assign({},st);delete copy.photo;
+ return{_app:'Hunter System',_ver:APP_VER,_savedAt:new Date().toISOString(),
+  _summary:{level:g.lvl,rank:g.rank.r,xp:g.xp,streak:g.streak,bestStreak:g.best,freezes:g.freezes,prs:g.prs,sessions:g.sessions,stats:g.stats,week:weekInfo(iso(new Date())),recent,bestSets:best,body:st.body,openNotes:st.notes||[]},
+  state:copy}}
 function mergeState(o){ // newest wins, per training day and for settings
  if(!o||typeof o!=='object'||typeof o.logs!=='object')return false;
  for(const d in o.logs){if(!/^\d{4}-\d{2}-\d{2}$/.test(d))continue;const r=o.logs[d],l=st.logs[d];if(!l||(r.u||0)>(l.u||0))st.logs[d]=JSON.parse(JSON.stringify(r))}
- if((o.metaU||0)>(st.metaU||0)||!st.metaU){if(o.start)st.start=o.start;if(Array.isArray(o.body))st.body=o.body;st.ramp=!!o.ramp;if(o.mode)st.mode=o.mode;if(o.name)st.name=o.name;if(o.photo&&String(o.photo).startsWith('data:image/'))st.photo=o.photo;if(o.frame)st.frame=o.frame;if(o.av)st.av=o.av;st.metaU=o.metaU||st.metaU||0}
+ if((o.metaU||0)>(st.metaU||0)||!st.metaU){if(o.start)st.start=o.start;if(Array.isArray(o.body))st.body=o.body;if(Array.isArray(o.notes))st.notes=o.notes;st.ramp=!!o.ramp;if(o.mode)st.mode=o.mode;if(o.name)st.name=o.name;if(o.photo&&String(o.photo).startsWith('data:image/'))st.photo=o.photo;if(o.frame)st.frame=o.frame;if(o.av)st.av=o.av;st.metaU=o.metaU||st.metaU||0}
  else if(Array.isArray(o.body)){for(const b of o.body)if(!st.body.find(x=>x.d===b.d))st.body.push(b)}
  try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}return true}
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -934,6 +965,12 @@ const SWAP={
 const swapOf=(log,ex)=>(log&&log.swap&&log.swap[ex])||ex;
 // sets done for a planned lift, counting sets logged before a swap (original) and after it (alternative)
 function liftDone(lg,l,n){const sets=(lg&&lg.sets)||{},a=sets[l.ex]||[],sw=swapOf(lg,l.ex),b=sw!==l.ex?(sets[sw]||[]):[];let c=0;for(let i=0;i<n;i++){if((a[i]&&a[i].d))c++}if(b.length)c+=b.filter(x=>x&&x.d).length;return Math.min(n,c)}
+function backupSheet(){const el=document.getElementById('sheet'),txt=JSON.stringify(st);
+ el.innerHTML=`<div class="sheetbox" role="dialog" aria-modal="true" aria-labelledby="bkh"><span class="syslabel">Backup</span><h2 id="bkh">Save your data</h2><p class="note">Pick whichever works on your phone. Copy as text always works.</p>
+ <div class="row2" style="margin:10px 0"><button class="btn" data-act="bk-share">Share as file</button><button class="btn ghost" data-act="bk-dl">Download file</button></div>
+ <button class="btn ghost" style="width:100%" data-act="bk-copy">Copy as text</button>
+ <textarea id="bktxt" readonly rows="4" style="width:100%;margin-top:10px;font:12px monospace">${esc(txt)}</textarea><p class="note" id="bkmsg" role="status"></p>
+ <button class="big ghostbig" data-act="sheetclose">Close</button></div>`;el.classList.add('on');Sfx.play('open')}
 function swapSheet(ex,k){const lg=logOf(ui.date),cur=swapOf(lg,ex),opts=[[ex,'The planned exercise.']].concat(SWAP[ex]||[]);
  const used={};for(const d in st.logs){const s=st.logs[d].swap;if(s&&s[ex])used[s[ex]]=(used[s[ex]]||0)+1}
  const el=document.getElementById('sheet');
@@ -1078,6 +1115,12 @@ function progress(){
 }
 
 /* ---------- render: guide ---------- */
+function bgCard(){
+ const perm=('Notification' in window)?Notification.permission:'unsupported';
+ return `<div class="card"><h2>Rest timer alerts</h2>
+ <p class="note">While you rest, the app shows <b>Resting until 7:42 PM</b> in the notification bar and <b>Rest over</b> when it ends, with sound and vibration. Android pauses web apps shortly after you leave them, so if you stay away from the app for a long time the alert can arrive late. Keep this app open in recent apps and do not swipe it away.</p>
+ <div class="row2"><button class="btn${perm==='granted'?' ghost':''}" data-act="nenable" ${perm==='granted'||perm==='unsupported'?'disabled':''}>${perm==='granted'?'Notifications are on':perm==='denied'?'Blocked: allow in phone settings':'Turn on notifications'}</button><button class="btn ghost" data-act="bgtest">20 s test</button></div>
+ <p class="note">Test: tap 20 s test, switch to another app, wait 25 seconds, and see if the alert arrives.</p></div>`}
 function guide(){
  return `<div class="wrap">
  <div class="card"><h2>How to run every set</h2><ol>
@@ -1090,6 +1133,7 @@ function guide(){
  <label style="display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start;margin:12px 0;font-size:15px"><input type="checkbox" id="rampt" ${st.ramp?'checked':''} style="width:24px;height:24px;margin-top:2px"><span><b>I'm brand new to the gym.</b> Add 2 easier weeks at the start (one set fewer, about 3 reps in reserve) while muscles get used to training. Leave this off if you have already been training for 3 weeks or more.</span></label>
  <div class="field" style="max-width:260px"><label for="startd">Programme start date</label><input id="startd" type="date" value="${esc(st.start)}"></div><p class="note">Week numbers count from the Monday of this date.</p></div>
  <div class="card"><h2>Sound effects</h2><p class="note">System sounds for sets, cleared exercises, PRs, quests, level ups and rank ups, plus the rest-timer alarm. Saved on this phone.</p><div class="seg" role="group" aria-label="Sound effects"><button data-act="sfx" aria-pressed="${Sfx.on()}">${Sfx.on()?'On':'Off'}</button><button data-act="sfxtest">Test</button></div><label class="volrow" for="sfxvol">Volume <input type="range" id="sfxvol" min="0.1" max="1" step="0.1" value="${Sfx.vol()}"></label></div>
+${bgCard()}
  <div class="card"><h2>Appearance</h2><p class="note">Auto follows your phone's theme. Your choice is saved for you only.</p><div class="seg" role="group" aria-label="Theme">${['auto','light','dark'].map(k=>`<button data-act="setmode" data-m="${k}" aria-pressed="${(st.mode||'auto')===k}">${MODES[k].n}</button>`).join('')}</div></div>
  <div class="card"><h2>Cardio and belly fat</h2><ul>
  <li>Fat comes off the whole body through a calorie deficit; ab exercises do not target belly fat. Moderate or vigorous aerobic training has shown the strongest effect on deep (visceral) belly fat.</li>
@@ -1105,11 +1149,14 @@ function guide(){
  <div class="row2"><label class="btn ghost" style="display:grid;place-items:center;cursor:pointer">${avCount()?'Replace avatar pack':'Import avatar pack'}<input type="file" id="avpackin" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label>${avCount()?'<button class="btn ghost" data-act="avdel">Remove from this phone</button>':''}</div></div>
  <div class="card"><h2>Backup and sync</h2><p class="note">Your log is saved on this phone. Connect Google Drive to back it up to a private app folder in your own Drive (only this app can see it). Connect once: after that every change backs up by itself, and the app quietly renews Google sign-in when you open it. On a new phone, connect the same Google account to restore everything.</p>
  <p><b id="drivestat">${esc(Drive.status())}</b></p>
- <div class="row2"><button class="btn" data-act="gsync">${localStorage.getItem('hs-gconn')==='1'?(Drive.ok()?'Back up now':'Reconnect'):'Connect Google Drive'}</button>${localStorage.getItem('hs-gconn')==='1'?'<button class="btn ghost" data-act="gout">Disconnect</button>':''}</div>
- <h3>Backup file</h3><p class="note">Works without Google: save a file (share it to Drive, WhatsApp or Files), and load it later.</p>
- <div class="row2"><button class="btn ghost" data-act="fileout">Save backup file</button><label class="btn ghost" style="display:grid;place-items:center;cursor:pointer">Load backup file<input type="file" id="filein" accept="application/json,.json" style="position:absolute;opacity:0;width:1px;height:1px"></label></div>
+ <div class="row2"><button class="btn" data-act="gsync">${localStorage.getItem('hs-gconn')==='1'?(Drive.hasVis()?(Drive.ok()?'Back up now':'Reconnect'):'Allow Claude summary (one tap)'):'Connect Google Drive'}</button>${localStorage.getItem('hs-gconn')==='1'?'<button class="btn ghost" data-act="gout">Disconnect</button>':''}</div>
+ <h3>Backup file</h3><p class="note">Works without Google. Opens a small window with three ways to save: share as a file, download, or copy as text. Load it back later with Load backup file.</p>
+ <div class="row2"><button class="btn ghost" data-act="fileout">Save backup file</button><label class="btn ghost" style="display:grid;place-items:center;cursor:pointer">Load backup file<input type="file" id="filein" accept="application/json,.json,.txt,text/plain" style="position:absolute;opacity:0;width:1px;height:1px"></label></div>
  <h3>Move data from the Claude version</h3><p class="note">In the Claude version open How it works, tap Copy my data, then paste it here. It merges with what is already here.</p>
  <div class="field"><label for="io">Backup text</label><textarea id="io" rows="3" placeholder="Paste backup text here"></textarea></div><div class="row2"><button class="btn ghost" data-act="import">Merge pasted data</button><button class="btn ghost" data-act="export">Copy my data</button></div><p class="note" id="iomsg"></p></div>
+ <div class="card"><h2>Notes for Claude</h2><p class="note">Write anything you want me to look at: a problem, a lift that feels stuck, an idea. It syncs with your Drive summary, so I can read it next session.</p>
+ <div class="field"><label for="notein">Your note</label><textarea id="notein" rows="3" maxlength="500" placeholder="For example: leg press felt too easy on Saturday"></textarea></div><button class="btn" data-act="noteadd">Save note</button>
+ ${(st.notes||[]).map(n=>`<div class="notei"><span>${esc(n.x)}<small class="note"> ${esc(new Date(n.t).toLocaleDateString())}</small></span><button class="btn ghost" style="min-height:36px" data-act="notedel" data-t="${n.t}">Remove</button></div>`).join('')}</div>
  <div class="card"><h2>Sources</h2><ul style="font-size:15px">
  <li><a href="https://pubmed.ncbi.nlm.nih.gov/27102172/">Schoenfeld et al. 2016, training frequency and hypertrophy</a></li>
  <li><a href="https://biolayne.com/reps/issue-31/the-king-of-volume-metas/">Krieger on weekly set volume (10+ sets per muscle)</a></li>
@@ -1120,7 +1167,7 @@ function guide(){
  <li><a href="https://pubmed.ncbi.nlm.nih.gov/23409182/">Vissers et al. 2013, exercise and visceral fat</a></li>
  <li><a href="https://pubmed.ncbi.nlm.nih.gov/28698222/">Morton et al. 2018, protein intake</a></li>
  <li><a href="https://pmc.ncbi.nlm.nih.gov/articles/7719906/">WHO 2020 physical activity guidelines</a></li>
- <li>Exercise photos: <a href="https://github.com/yuhonas/free-exercise-db">free-exercise-db</a>, public domain.</li><li>Ranks, quests and stats are an original fan-inspired RPG layer; no characters, names or artwork from any series are used.</li></ul></div></div>`;
+ <li>Exercise photos: <a href="https://github.com/yuhonas/free-exercise-db">free-exercise-db</a>, public domain.</li><li>Ranks, quests and stats are an original fan-inspired RPG layer; no characters, names or artwork from any series are used.</li></ul><p class="note">App version ${APP_VER}</p></div></div>`;
 }
 
 /* ---------- main render ---------- */
@@ -1134,12 +1181,22 @@ function render(){if(!unlocked){lockScreen();return}document.getElementById('tab
 const logOf=ds=>st.logs[ds]||(st.logs[ds]={day:dayKey(ds),sets:{},checks:{}});
 
 /* ---------- rest timer ---------- */
-let tEnd=0,tTotal=0,tInt=null,actx=null;
+let tEnd=0,tTotal=0,tInt=null,actx=null,tLabel='';
 const tEl=document.getElementById('timer'),tNum=document.getElementById('tnum'),tLbl=document.getElementById('tlbl'),tBar=document.getElementById('tbar');
 function beep(){if(Sfx.on()){Sfx.play('timer');try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}return}try{if(!actx)return;const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;g.gain.value=.25;o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+.35)}catch(e){}try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
+/* background alerts (30 Nov 2026): Android freezes a web page about a minute after you leave it. While the page is alive it shows a "Resting until HH:MM" notification and a "Rest over" notification (sound + vibration). */
+const nOK=()=>'Notification' in window&&Notification.permission==='granted';
+async function nShow(title,opt){try{const r=await navigator.serviceWorker.ready;await r.showNotification(title,Object.assign({icon:'icon-192.png',badge:'icon-192.png',tag:'hs-rest',lang:'en'},opt||{}))}catch(e){}}
+async function nClear(){try{const r=await navigator.serviceWorker.ready;(await r.getNotifications({tag:'hs-rest'})).forEach(n=>n.close())}catch(e){}}
+const clk=ms=>new Date(ms).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+function schedAlerts(){const left=Math.max(0,Math.round((tEnd-Date.now())/1000));
+ if(nOK())nShow('Resting: '+tLabel,{body:'Next set at '+clk(tEnd)+'. Tap to open.',silent:true,timestamp:tEnd});
+}
+function restEnded(){if(document.hidden&&nOK())nShow('Rest over',{body:tLabel+': next set. Tap to open.',vibrate:[300,120,300,120,300],requireInteraction:true,renotify:true,silent:false});else nClear()}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)nClear();else if(tInt)schedAlerts()});
 function tick(){const left=Math.max(0,Math.round((tEnd-Date.now())/1000));tNum.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');tBar.style.width=(tTotal?left/tTotal*100:0)+'%';
- if(left<=0){clearInterval(tInt);tInt=null;tEl.classList.add('end');tLbl.textContent='Rest over. Next set.';beep();setTimeout(()=>{if(!tInt)tEl.classList.remove('on','end')},6000)}}
-function startTimer(sec,label){if(!sec)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume&&actx.resume()}catch(e){}tTotal=sec;tEnd=Date.now()+sec*1000;tLbl.textContent='Rest after '+label;tEl.classList.remove('end');tEl.classList.add('on');tEl.style.setProperty('--day',getComputedStyle(document.querySelector('.hero')||document.body).getPropertyValue('--day'));clearInterval(tInt);tInt=setInterval(tick,250);tick()}
+ if(left<=0){clearInterval(tInt);tInt=null;tEl.classList.add('end');tLbl.textContent='Rest over. Next set.';beep();restEnded();setTimeout(()=>{if(!tInt)tEl.classList.remove('on','end')},6000)}}
+function startTimer(sec,label){if(!sec)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume&&actx.resume()}catch(e){}tTotal=sec;tEnd=Date.now()+sec*1000;tLabel=label;tLbl.textContent='Rest after '+label;tEl.classList.remove('end');tEl.classList.add('on');tEl.style.setProperty('--day',getComputedStyle(document.querySelector('.hero')||document.body).getPropertyValue('--day'));clearInterval(tInt);tInt=setInterval(tick,250);tick();schedAlerts()}
 
 /* ---------- events ---------- */
 document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;ui.tab=b.dataset.tab;render();scrollTo(0,0)});
@@ -1178,17 +1235,26 @@ document.addEventListener('click',e=>{
  if(a==='sfxtest'){['set','clear','pr'].forEach((k,i)=>setTimeout(()=>Sfx.play(k),i*900));return}
  if(a==='celeclose'){document.getElementById('cele').classList.remove('on');return}
  if(a==='finish'){const before=game(),lg=logOf(ui.date);lg.done=!lg.done;lg.at=Date.now();save(ui.date);render();if(lg.done){scrollTo({top:0});celebrate(ui.date,before);Drive.auto(true)}return}
- if(a==='t+15'){tEnd+=15000;tTotal+=15;if(!tInt){tEl.classList.remove('end');tInt=setInterval(tick,250)}tick();return}
- if(a==='t-15'){tEnd-=15000;tick();return}
- if(a==='tskip'){clearInterval(tInt);tInt=null;tEl.classList.remove('on','end');return}
+ if(a==='t+15'){tEnd+=15000;tTotal+=15;if(!tInt){tEl.classList.remove('end');tInt=setInterval(tick,250)}tick();schedAlerts();return}
+ if(a==='t-15'){tEnd-=15000;tick();if(tInt)schedAlerts();return}
+ if(a==='tskip'){clearInterval(tInt);tInt=null;tEl.classList.remove('on','end');nClear();return}
  if(a==='delbody'){st.body=st.body.filter(x=>x.d!==b.dataset.d);save('meta');render();return}
  if(a==='export'){const t=JSON.stringify(st);const io=document.getElementById('io');io.value=t;const m=document.getElementById('iomsg');
   (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>m.textContent='Copied. Paste it somewhere safe.',()=>{io.select();m.textContent='Select the text in the box and copy it.'});return}
  if(a==='import'){const m=document.getElementById('iomsg');try{const o=JSON.parse(document.getElementById('io').value);if(!mergeState(o))throw 0;save();render();Drive.auto();toast('Data merged')}catch(err){m.textContent='That text is not valid backup data. Copy the whole backup and try again.'}return}
- if(a==='gsync'){Drive.ok()?Drive.sync(true):Drive.signIn();return}
+ if(a==='gsync'){Drive.ok()&&Drive.hasVis()?Drive.sync(true):Drive.upgrade();return}
  if(a==='gout'){Drive.signOut();render();return}
- if(a==='fileout'){const f=new File([JSON.stringify(st)],'hunter-system-backup-'+iso(new Date())+'.json',{type:'application/json'});
-  if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:'Hunter System backup'}).catch(()=>{})}else{const u=URL.createObjectURL(f),l=document.createElement('a');l.href=u;l.download=f.name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),3000)}return}
+ if(a==='fileout'){backupSheet();return}
+ if(a==='bk-share'||a==='bk-dl'||a==='bk-copy'){const m=document.getElementById('bkmsg'),txt=JSON.stringify(st),name='hunter-system-backup-'+iso(new Date());
+  if(a==='bk-share'){const f=new File([txt],name+'.txt',{type:'text/plain'});
+   if(!(navigator.canShare&&navigator.canShare({files:[f]}))){m.textContent='This phone does not allow sharing a file from the app. Use Download or Copy as text.';return}
+   navigator.share({files:[f],title:'Hunter System backup'}).then(()=>m.textContent='Shared. Save it to Drive or WhatsApp.',e=>m.textContent=e&&e.name==='AbortError'?'Cancelled.':'Share failed ('+(e&&e.name||'error')+'). Use Download or Copy as text.');return}
+  if(a==='bk-dl'){try{const u=URL.createObjectURL(new Blob([txt],{type:'application/octet-stream'})),l=document.createElement('a');l.href=u;l.download=name+'.json';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);m.textContent='Download started. Look in your Downloads folder. If nothing appears, use Copy as text.'}catch(e){m.textContent='Download is blocked here. Use Copy as text.'}return}
+  const ta=document.getElementById('bktxt');(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>m.textContent='Copied. Paste it into a note or a chat to keep it.',()=>{ta.select();m.textContent='Select all the text in the box and copy it.'});return}
+ if(a==='nenable'){if(!('Notification' in window)){toast('Notifications are not available here');return}Notification.requestPermission().then(p=>{render();toast(p==='granted'?'Notifications are on':'Notifications are blocked. Allow them in the phone settings for this app.')});return}
+ if(a==='bgtest'){startTimer(20,'background test');toast('20 s test started. Now switch to another app and wait.');return}
+ if(a==='noteadd'){const el=document.getElementById('notein'),x=el.value.trim();if(!x)return;st.notes=[{t:Date.now(),x:x.slice(0,500)}].concat(st.notes||[]).slice(0,30);save('meta');Drive.auto(true);render();toast('Note saved for Claude');return}
+ if(a==='notedel'){st.notes=(st.notes||[]).filter(n=>String(n.t)!==b.dataset.t);save('meta');Drive.auto(true);render();return}
 });
 document.addEventListener('change',e=>{const t=e.target;
  if(t.dataset.f){const lg=logOf(ui.date);lg.sets[t.dataset.ex]=lg.sets[t.dataset.ex]||[];const v=lg.sets[t.dataset.ex][+t.dataset.s]=lg.sets[t.dataset.ex][+t.dataset.s]||{};v[t.dataset.f]=t.value.replace(',','.').replace(/[^\d.]/g,'');t.value=v[t.dataset.f];save(ui.date);return}
@@ -1206,7 +1272,7 @@ document.addEventListener('submit',e=>{if(e.target.id!=='bodyf')return;e.prevent
  if(!d||(!w&&!wa))return;st.body=st.body.filter(x=>x.d!==d);st.body.push({d,w:w.replace(/[^\d.]/g,''),wa:wa.replace(/[^\d.]/g,'')});save('meta');render()});
 setInterval(()=>{const n=iso(new Date());if(ui.today!==n){const was=ui.today;ui.today=n;if(was&&ui.date===was){ui.date=n;if(ui.tab==='today')render()}}},60000);ui.today=iso(new Date());
 applyMode();render();
-if(/[?&]dev=1/.test(location.search))window.__hs={Sfx,rankFx,ui,render,sysNote};
+if(/[?&]dev=1/.test(location.search))window.__hs={Sfx,rankFx,ui,render,sysNote,buildSummary,startTimer,tick};
 
 /* ---------- PWA ---------- */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
