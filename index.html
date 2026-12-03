@@ -230,6 +230,12 @@ svg .fo{animation:flk1 1.15s ease-in-out infinite}svg .fi{animation:flk2 .8s eas
 .xpfloat{position:absolute;right:4px;top:-6px;font-weight:800;color:var(--xp);pointer-events:none;animation:xpup .8s ease-out forwards;font-size:15px}
 @keyframes xpup{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-28px)}}
 .setrow{position:relative}
+.wurow label{font-size:11px}
+.wurow input{border-style:dashed}
+.wudone{width:52px;height:46px;border-radius:10px;border:1.5px dashed var(--line);background:var(--sunk);display:grid;place-items:center}
+.wudone[aria-pressed=true]{background:var(--sys);border-color:transparent;color:light-dark(#fff,#04121f)}
+.wunote{font-size:12px;color:var(--muted);margin:0 0 2px;text-align:center}
+.wuadd{margin-top:2px;justify-self:start;align-self:flex-start;background:none;color:var(--ink)}
 .toast{position:fixed;left:50%;top:70px;transform:translate(-50%,-20px);opacity:0;z-index:40;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:700;display:flex;gap:8px;align-items:center;transition:opacity .2s,transform .2s;max-width:92vw;pointer-events:none}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .celebrate{position:fixed;inset:0;z-index:50;background:rgba(10,12,16,.6);display:none;place-items:center;padding:16px}
@@ -504,25 +510,25 @@ low:[['hamstand','30 s per leg'],['quadstand','30 s per leg'],['hipstand','30 s 
 const L=(ex,sets,lo,hi,rir,rest,extra)=>Object.assign({ex,sets,lo,hi,rir,rest},extra||{});
 const S={
 upper:{t:'Upper body',c:'--red',ink:'#fff',focus:'Chest, back, shoulders and arms. Heavier compound work for the upper half.',dur:75,wu:'up',cool:'up',
- lifts:[L('dbbench',3,8,12,2,150),L('widepd',3,8,12,2,120),L('cablerow',3,10,12,2,120),L('latraise',3,12,15,1,75),L('dbcurl',2,10,12,1,0,{ss:'A1'}),L('pushdown',2,10,15,1,75,{ss:'A2'})],
+ lifts:[L('dbbench',3,8,12,2,150,{wu:2}),L('widepd',3,8,12,2,120,{wu:1}),L('cablerow',3,10,12,2,120),L('latraise',3,12,15,1,75),L('dbcurl',2,10,12,1,0,{ss:'A1'}),L('pushdown',2,10,15,1,75,{ss:'A2'})],
  core:[L('deadbug',3,8,8,null,45,{unit:'per side'}),L('plank',3,30,45,null,45,{unit:'s'})],
  cardio:{mins:'15',mode:'Zone 2 incline walk or bike',ids:['walk','bike']}},
 lower:{t:'Lower body',c:'--blue',ink:'#fff',focus:'Hinge and squat. Hamstrings and glutes lead, quads and calves follow.',dur:70,wu:'low',cool:'low',
- lifts:[L('dbrdl',3,8,12,2,150),L('goblet',3,8,12,2,120),L('lyingcurl',3,10,15,1,90),L('legext',2,12,15,1,90),L('standcalf',3,10,15,1,60)],
+ lifts:[L('dbrdl',3,8,12,2,150,{wu:2}),L('goblet',3,8,12,2,120,{wu:1}),L('lyingcurl',3,10,15,1,90),L('legext',2,12,15,1,90),L('standcalf',3,10,15,1,60)],
  core:[],cardio:{mins:'10',mode:'Easy walk to cool down (optional)',ids:['walk']}},
 active:{t:'Active recovery',c:'--grey',ink:'#fff',rest:true,focus:'Easy cardio and mobility. Helps recovery, adds fat-loss minutes without taxing the muscles you trained.',dur:45,
  cardio:{mins:'30–40',mode:'Zone 2: brisk walk, incline walk, bike or elliptical. Conversation pace.',ids:['walk','bike','elliptical']},
  mob:[['torsorot','10 per side'],['legswing','10 per leg'],['hipstand','30 s per side'],['hamstand','30 s per leg'],['lat_s','30 s per side']]},
 push:{t:'Push',c:'--yellow',ink:'#15181d',focus:'Chest, shoulders and triceps from different angles than Monday.',dur:75,wu:'up',cool:'up',
- lifts:[L('inclinedb',3,8,12,2,150),L('dbohp',3,8,12,2,120),L('cablefly',3,12,15,1,90),L('latraise',3,12,15,1,75),L('ohext',3,10,15,1,90)],
+ lifts:[L('inclinedb',3,8,12,2,150,{wu:2}),L('dbohp',3,8,12,2,120,{wu:1}),L('cablefly',3,12,15,1,90),L('latraise',3,12,15,1,75),L('ohext',3,10,15,1,90)],
  core:[L('abmachine',3,12,15,1,60),L('sidebend',2,12,15,2,45,{unit:'per side'})],
  cardio:{mins:'15',mode:'Zone 2 incline walk or bike',ids:['walk','bike']}},
 pull:{t:'Pull',c:'--green',ink:'#fff',focus:'Back width and thickness, rear delts and arms.',dur:70,wu:'up',cool:'up',
- lifts:[L('closepd',3,8,12,2,120),L('dbrow',3,8,12,2,90,{unit:'per side'}),L('facepull',3,12,15,1,75),L('hammer',3,10,12,1,75)],
+ lifts:[L('closepd',3,8,12,2,120,{wu:2}),L('dbrow',3,8,12,2,90,{unit:'per side'}),L('facepull',3,12,15,1,75),L('hammer',3,10,12,1,75)],
  core:[L('legpullin',3,10,15,1,45),L('pallof',3,10,10,null,45,{unit:'per side'})],
  cardio:{mins:'20',mode:'Zone 2 incline walk or bike',ids:['walk','bike']}},
 legs:{t:'Legs',c:'--navy',ink:'#fff',focus:'Quads and glutes lead this time, with hamstrings and calves again.',dur:70,wu:'low',cool:'low',
- lifts:[L('legpress',3,10,12,2,150),L('split',2,8,12,2,90,{unit:'per leg'}),L('backext',3,10,15,2,90),L('seatedcurl',3,10,15,1,90),L('seatedcalf',3,12,15,1,60)],
+ lifts:[L('legpress',3,10,12,2,150,{wu:2}),L('split',2,8,12,2,90,{unit:'per leg'}),L('backext',3,10,15,2,90),L('seatedcurl',3,10,15,1,90),L('seatedcalf',3,12,15,1,60)],
  core:[],cardio:{mins:'10',mode:'Easy walk to cool down (optional)',ids:['walk']}},
 rest:{t:'Rest day',c:'--grey',ink:'#fff',rest:true,focus:'Full rest. Muscles grow between sessions, not during them.',dur:0}
 };
@@ -531,7 +537,7 @@ const DLET={upper:'U',lower:'L',active:'A',push:'P',pull:'P',legs:'L',rest:'R'};
 
 /* ---------- state ---------- */
 const KEY='ulppl-log-v1';
-const APP_VER='hs-v18 (3 Dec 2026)';
+const APP_VER='hs-v19 (3 Dec 2026)';
 const iso=d=>{const z=new Date(d);return z.getFullYear()+'-'+String(z.getMonth()+1).padStart(2,'0')+'-'+String(z.getDate()).padStart(2,'0')};
 const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const monday=d=>{const z=new Date(d);z.setHours(0,0,0,0);z.setDate(z.getDate()-((z.getDay()+6)%7));return z};
@@ -643,7 +649,7 @@ function buildSummary(){
  const g=game(),ds=Object.keys(st.logs).sort(),best={};
  const recent=ds.slice(-21).map(d=>{const lg=st.logs[d];let n=0,v=0;const lifts={};
   for(const e in lg.sets||{})for(const x of lg.sets[e]||[])if(x&&x.d){n++;v+=(+x.w||0)*(+x.r||0);(lifts[e]=lifts[e]||[]).push((x.w?x.w+'x':'')+x.r)}
-  return{date:d,day:lg.day||DOW[parse(d).getDay()],done:!!lg.done,sets:n,volume:Math.round(v),swap:lg.swap||undefined,lifts}});
+  return{date:d,day:lg.day||DOW[parse(d).getDay()],done:!!lg.done,sets:n,volume:Math.round(v),swap:lg.swap||undefined,lifts,warmups:lg.warm||undefined}});
  for(const d of ds)for(const e in st.logs[d].sets||{})for(const x of st.logs[d].sets[e]||[])if(x&&x.d&&+x.w){const b=best[e];if(!b||+x.w>b.w||(+x.w===b.w&&+x.r>b.r))best[e]={w:+x.w,r:+x.r,date:d}}
  const copy=Object.assign({},st);delete copy.photo;
  return{_app:'Hunter System',_ver:APP_VER,_savedAt:new Date().toISOString(),
@@ -673,7 +679,7 @@ const restTxt=s=>s>=120?(s/60)+' min':s+' s';
 const dayKey=ds=>(st.logs[ds]&&st.logs[ds].day)||DOW[parse(ds).getDay()];
 function lastFor(ex,beforeDs){
  const ds=Object.keys(st.logs).filter(d=>d<beforeDs).sort().reverse();
- for(const d of ds){const s=st.logs[d].sets&&st.logs[d].sets[ex];if(s&&s.some(x=>x.d))return{date:d,sets:s}}return null;
+ for(const d of ds){const s=st.logs[d].sets&&st.logs[d].sets[ex];if(s&&s.some(x=>x&&x.d))return{date:d,sets:Array.from(s,x=>x||{})}}return null;
 }
 /* Weight suggestions use only weights that exist (3 Dec 2026).
    Dumbbells and bars move in 2.5 kg steps. kg-marked cable and machine stacks at this gym go 5, 10, 15.
@@ -684,6 +690,11 @@ const wKind=id=>id==='assistpull'?'assist':/dumbbell|barbell|smith|ez bar|squat 
 function usedW(id){const u=new Set();for(const d in st.logs){const a=st.logs[d].sets&&st.logs[d].sets[id];(a||[]).forEach(x=>{if(x&&x.d&&+x.w>0)u.add(+x.w)})}return[...u].sort((a,b)=>a-b)}
 function harderW(id,w){const k=wKind(id);if(!w)return 0;if(k==='free')return(Math.floor(w/WSTEP+1e-6)+1)*WSTEP;if(w%CSTEP===0)return k==='assist'?w-CSTEP:w+CSTEP;const u=usedW(id);return(k==='assist'?u.filter(x=>x<w).pop():u.find(x=>x>w))||0}
 function lighterW(id,w){const k=wKind(id);if(!w||k==='assist')return 0;const t=w*0.8;if(k==='free')return Math.max(WSTEP,Math.floor(t/WSTEP+1e-6)*WSTEP);if(w%CSTEP===0)return Math.max(CSTEP,Math.floor(t/CSTEP+1e-6)*CSTEP);return usedW(id).filter(x=>x<=t).pop()||0}
+/* Warm-up sets: logged in lg.warm, never in lg.sets, so they do not count toward sets, XP, records or progression. */
+const WU_PLAN={1:[[.6,6]],2:[[.5,8],[.75,5]]},WU_REST=60;
+function warmW(id,W,f){const k=wKind(id);if(!W||k==='assist')return 0;const t=W*f;
+ if(k==='free'||W%CSTEP===0){const step=k==='free'?WSTEP:CSTEP,v=Math.max(step,Math.floor(t/step+1e-6)*step);return v<W?v:0}
+ return usedW(id).filter(x=>x<=t).pop()||0}
 function ready(l,ph,ds){const last=lastFor(l.ex,ds);if(!last||ph!=='build')return false;const done=last.sets.filter(x=>x.d);return done.length>=l.sets&&done.every(x=>+x.r>=l.hi)}
 const fmtD=ds=>parse(ds).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
 const svgChev='<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -1067,7 +1078,7 @@ const GLOSS={ // key per exercise card, so only the tapped card opens
  deload:['Deload week','Every 9th week you do half the sets with lighter weights. Fatigue clears, joints recover and you come back stronger. It is planned, not a lost week.'],
  cond:['Condition','How warm your training rhythm is. It follows days since your last cleared quest. Strength and muscle really hold for about four weeks, so the first week only warns you. After that stats and frame fade. It never lowers your level and one cleared quest starts the recovery.'],
  pass:['Rest pass','Use it when you are ill or travelling, up to 7 days in a row. Those days do not count as missed: your streak and Condition stay safe. You get one again 21 days after the last one ends.'],
- ramp:['Ramp-up sets','Light warm-up sets before your first heavy exercise: 10 reps at about half the weight, then 5 at about 75%. They are not logged.']};
+ ramp:['Ramp-up sets','Light warm-up sets before the first compound exercise for a muscle. They have their own rows, and do not count toward sets, XP or records.']};
 const infoChip=(k,label,sc)=>`<button class="ichip" data-act="info" data-i="${sc}|${k}" aria-expanded="${!!ui.info[sc+'|'+k]}"><i aria-hidden="true">i</i>${esc(label||GLOSS[k][0])}</button>`;
 const infoBox=(sc,ks)=>ks.filter(k=>ui.info[sc+'|'+k]).map(k=>`<div class="infobox" role="note"><b>${esc(GLOSS[k][0])}</b><p>${esc(GLOSS[k][1])}</p></div>`).join('');
 const planOf=(dk,ds)=>{const S0=S[dk];if(!S0.lifts)return S0;const up=st.up||{},map=l=>{const u=up[l.ex];if(u&&u.at<=ds&&UP[l.ex])return Object.assign({},l,{ex:UP[l.ex].to,sets:UP[l.ex].sets,lo:UP[l.ex].lo,hi:UP[l.ex].hi,rir:UP[l.ex].rir,rest:UP[l.ex].rest,from:l.ex});return l};
@@ -1119,13 +1130,25 @@ function liftRow(l,i,ph,ds,log){
  const infos=(chips.length?`<div class="chiprow">${chips.join('')}</div>${infoBox(k,['ss','rir','dbl','cp'])}`:'');
  const swb=SWAP[L0.ex]?`<div class="swaprow"><button class="swapbtn" data-act="swapex" data-ex="${L0.ex}" data-k="${k}">${svgSwap}<span>${sw?'Swap again':'Machine taken? Swap'}</span></button>${sw?`<button class="linkbtn" data-act="unswap" data-ex="${L0.ex}" data-k="${k}">Back to ${esc(EX[L0.ex].n)}</button>`:''}</div>`:'';
  let rows=infos+swb+`<div class="setlbl"><span></span><span>${noW?'':'kg'}</span><span>${isTime?'seconds':'reps'}</span><span>done</span></div>`;
+ const wuN=noW?0:((log.wuN&&log.wuN[id])||l.wu||0),wuSaved=(log.warm&&log.warm[id])||[];
+ /* before warm-up rows existed, set 1 was the light set: do not suggest it again as a working set */
+ const old=wuN&&last&&!(st.logs[last.date].warm&&st.logs[last.date].warm[id]);
+ const pvAt=s=>{const p=last&&last.sets[s]||{};if(s===0&&old){const q=last.sets[1];if(q&&+q.w>(+p.w||0))return q}return p};
+ if(wuN){let W=0;for(let s=0;s<n;s++)W=Math.max(W,+((saved[s]&&saved[s].w)||wHint(pvAt(s).w))||0);
+  (WU_PLAN[wuN]||WU_PLAN[1]).forEach(([f,r],i)=>{const v=wuSaved[i]||{},hint=warmW(id,W,f);
+   rows+=`<div class="setrow wurow"><label for="u-${k}-${i}">Warm-up</label>
+  <input id="u-${k}-${i}" inputmode="decimal" data-wex="${id}" data-s="${i}" data-wf="w" value="${esc(v.w)}" placeholder="${esc(hint||'kg')}" aria-label="${esc(e.n)} warm-up ${i+1} weight in kg">
+  <input inputmode="numeric" data-wex="${id}" data-s="${i}" data-wf="r" value="${esc(v.r)}" placeholder="${r}" aria-label="${esc(e.n)} warm-up ${i+1} reps">
+  <button class="wudone" data-act="wudone" data-ex="${id}" data-s="${i}" aria-pressed="${!!v.d}" aria-label="Mark warm-up ${i+1} done">${svgTick}</button></div>`});
+  rows+=`<p class="wunote">Warm-ups don't count toward sets, XP or records.</p>`}
  for(let s=0;s<n;s++){
-  const v=saved[s]||{},pv=last&&last.sets[s]||{};
+  const v=saved[s]||{},pv=pvAt(s);
   rows+=`<div class="setrow"><label for="w-${k}-${s}">Set ${s+1}</label>
   ${noW?`<span class="note" style="text-align:center">${isTime?'':'body weight'}</span>`:`<input id="w-${k}-${s}" inputmode="decimal" data-ex="${l.ex}" data-s="${s}" data-f="w" value="${esc(v.w)}" placeholder="${esc(wHint(pv.w)||'kg')}" aria-label="${esc(e.n)} set ${s+1} weight in kg">`}
   <input inputmode="numeric" data-ex="${l.ex}" data-s="${s}" data-f="r" value="${esc(v.r)}" placeholder="${esc(pv.r||reps)}" aria-label="${esc(e.n)} set ${s+1} ${isTime?'seconds':'reps'}">
   <button class="done" data-act="done" data-ex="${l.ex}" data-s="${s}" data-rest="${l.rest||0}" aria-pressed="${!!v.d}" aria-label="Mark set ${s+1} done">${svgTick}</button></div>`;
  }
+ if(!wuN&&!noW)rows+=`<button class="linkbtn wuadd" data-act="wuadd" data-ex="${id}">+ Warm-up set</button>`;
  return `<article class="ex${open?' open':''}${ui.swapAnim===k?' swapin':''}" data-k="${k}">
  <button class="exhead" data-act="toggle" data-k="${k}" aria-expanded="${!!open}">${img(l.ex,0,'thumb','')}<div><div class="exname">${esc(e.n)}</div><div class="exmeta">${esc(meta)}</div><div class="exmeta">${esc(e.p.join(', '))}</div>${tags}</div><span class="chev">${svgChev}</span></button>
  ${luBlock}<div class="sets">${rows}</div><div class="detail">${detail(l.ex)}</div></article>`;
@@ -1178,7 +1201,7 @@ function today(){
  h+=`<section class="blk"><div class="blkhead"><h2>Warm-up</h2><span>${cntTxt(ss,'wu')} <button class="linkbtn" data-act="tickall" data-sec="wu">Tick all</button></span></div>
  ${checkRow(wu.gen,'5 min easy, effort about 3–4 out of 10','wu-gen',log)}
  ${wu.items.map(([id,d])=>checkRow(id,d,'wu-'+id,log)).join('')}
- <p class="note">Then two ramp-up sets before your first exercise (and the second if it is a compound lift): 10 reps at about half your working weight, then 5 reps at about 75%. Skip ramp-ups for isolation exercises.</p></section>`;
+ <p class="note">Warm-up sets have their own rows in the exercise cards: about half your working weight for 8 reps, then about 75% for 5. For another exercise, tap + Warm-up set.</p></section>`;
  h+=`<section class="blk"><div class="blkhead"><h2>Main lifts</h2><span>${cntTxt(ss,'lifts')}</span></div>${pl.lifts.map((l,i)=>liftRow(l,i,w.ph,ds,log)).join('')}</section>`;
  if(s.core.length)h+=`<section class="blk"><div class="blkhead"><h2>Core</h2><span>${cntTxt(ss,'core')}</span></div>${pl.core.map((l,i)=>liftRow(l,'c'+i,w.ph==='ramp'?'build':w.ph,ds,log)).join('')}<p class="note">Core work builds and strengthens the abs. It does not burn belly fat directly; overall fat loss reveals them.</p></section>`;
  const cm=s.cardio,wk=Math.max(1,w.n);
@@ -1281,7 +1304,7 @@ function progress(){
  <div class="card"><h2>Sessions</h2>`;
  if(!ds.length)h+=`<p class="empty">No finished sessions yet. Log your sets on the Today tab and tap Finish workout.</p>`;
  else{h+=`<div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Session</th><th>Sets</th><th>Volume (kg)</th></tr></thead><tbody>`;
-  for(const d of ds.slice(0,30)){const lg=st.logs[d];let n=0,v=0;for(const ex in lg.sets||{})for(const x of lg.sets[ex])if(x.d){n++;v+=(+x.w||0)*(+x.r||0)}
+  for(const d of ds.slice(0,30)){const lg=st.logs[d];let n=0,v=0;for(const ex in lg.sets||{})for(const x of lg.sets[ex])if(x&&x.d){n++;v+=(+x.w||0)*(+x.r||0)}
    h+=`<tr><td>${esc(fmtD(d))}</td><td><span class="dot" style="--c:var(${S[lg.day||DOW[parse(d).getDay()]].c})"></span>${esc(S[lg.day||DOW[parse(d).getDay()]].t)}</td><td class="n">${n}</td><td class="n">${Math.round(v).toLocaleString()}</td></tr>`}
   h+=`</tbody></table></div>`}
  h+=`</div>`;
@@ -1419,6 +1442,11 @@ document.addEventListener('click',e=>{
    if(cleared&&art&&!st.noNext){const nx=art.nextElementSibling;if(nx&&nx.classList.contains('ex')&&!nx.classList.contains('open')){nx.classList.add('open');ui.open[nx.dataset.k]=true;const hd=nx.querySelector('.exhead');hd&&hd.setAttribute('aria-expanded','true')}}
    if(cleared&&art){art.classList.remove('cleared');void art.offsetWidth;art.classList.add('cleared');if(!isPR)toast(`${svgTick}<span>${esc(EX[ex].n)} cleared</span>`)}}
   else{Sfx.play('unset');const art=b.closest('.ex');art&&art.classList.remove('cleared');updateHUD()}return}
+ if(a==='wuadd'){const lg=logOf(ui.date);lg.wuN=lg.wuN||{};lg.wuN[b.dataset.ex]=1;save(ui.date);render();return}
+  if(a==='wudone'){const lg=logOf(ui.date),ex=b.dataset.ex,s=+b.dataset.s,key='w:'+ex+'#'+s;lg.warm=lg.warm||{};const arr=lg.warm[ex]=lg.warm[ex]||[],v=arr[s]=arr[s]||{};v.d=!v.d;
+  if(v.d){b.closest('.setrow').querySelectorAll('input').forEach(i=>{if(!i.value&&/^[\d.]+$/.test(i.placeholder))i.value=i.placeholder;v[i.dataset.wf]=i.value});startTimer(WU_REST,EX[ex].n+' warm-up',key)}
+  else if(tKey===key)stopTimer();
+  b.setAttribute('aria-pressed',v.d);save(ui.date);Sfx.play(v.d?'check':'unset');return}
  if(a==='check'){const lg=logOf(ui.date);lg.checks[b.dataset.c]=!lg.checks[b.dataset.c];b.setAttribute('aria-pressed',!!lg.checks[b.dataset.c]);save(ui.date);updateHUD();if(lg.checks[b.dataset.c]){xpFloat(b,'+2 XP');Sfx.play(b.dataset.c.startsWith('penalty-')?'clear':'check');b.classList.remove('pulse');void b.offsetWidth;b.classList.add('pulse')}else Sfx.play('unset');return}
  if(a==='mode'||a==='setmode'){const order=['auto','light','dark'];st.mode=a==='setmode'?b.dataset.m:order[(order.indexOf(st.mode||'auto')+1)%3];applyMode();save('meta');render();toast(`${MODES[st.mode].i}<span>Theme: ${MODES[st.mode].n}${st.mode==='auto'?' (follows your phone)':''}</span>`);return}
  if(a==='unlock'){Drive.signIn();return}
@@ -1470,6 +1498,7 @@ document.addEventListener('click',e=>{
  if(a==='notedel'){st.notes=(st.notes||[]).filter(n=>String(n.t)!==b.dataset.t);save('meta');Drive.auto(true);render();return}
 });
 document.addEventListener('change',e=>{const t=e.target;
+ if(t.dataset.wf){const lg=logOf(ui.date),ex=t.dataset.wex;lg.warm=lg.warm||{};const arr=lg.warm[ex]=lg.warm[ex]||[],v=arr[+t.dataset.s]=arr[+t.dataset.s]||{};v[t.dataset.wf]=t.value.replace(',','.').replace(/[^\d.]/g,'');t.value=v[t.dataset.wf];save(ui.date);return}
  if(t.dataset.f){const lg=logOf(ui.date);lg.sets[t.dataset.ex]=lg.sets[t.dataset.ex]||[];const v=lg.sets[t.dataset.ex][+t.dataset.s]=lg.sets[t.dataset.ex][+t.dataset.s]||{};v[t.dataset.f]=t.value.replace(',','.').replace(/[^\d.]/g,'');t.value=v[t.dataset.f];save(ui.date);return}
  if(t.id==='swap'){const lg=logOf(ui.date);lg.day=t.value;save(ui.date);render();return}
  if(t.id==='sfxvol'){Sfx.setVol(+t.value);Sfx.play('set');return}
