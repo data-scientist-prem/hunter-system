@@ -507,6 +507,18 @@ const COOL={
 up:[['chest_s','30 s'],['upback_s','30 s'],['tri_s','30 s per arm'],['lat_s','30 s per side']],
 low:[['hamstand','30 s per leg'],['quadstand','30 s per leg'],['hipstand','30 s per side'],['calf_s','30 s per leg']]
 };
+/* ---------- load type: a property of the EXERCISE, never of the plan slot (4 Dec 2026) ----------
+ Every exercise is in exactly one of BWX (no weight box), OPTW (body weight, weight optional) or LOADX (weight box).
+ test-loadtype.py fails when a new exercise is not classified. Swaps and level-ups read these through fitSlot(). */
+const TIMEX=new Set(['plank','sidebridge']);
+const BWX=new Set('plank sidebridge legpullin deadbug hangknee pushup closepush benchdip revcrunch legraise rollout ballcurl'.split(' '));
+const OPTW=new Set('backext dips pullup bulgarian'.split(' '));
+const LOADX=new Set('abmachine ropecrunch revfly sidebend dbbench widepd closepd cablerow latraise dbcurl pushdown dbrdl goblet lyingcurl seatedcurl legext standcalf seatedcalf inclinedb dbohp cablefly pecdeck ohext dbrow facepull hammer legpress split pallof bbsquat bbrdl assistpull bbbench machchest smithbench machincline smithincline dbfly machshoulder arnold standdbpress cablelat straightarm highrow isorow bbrow revmachfly cablerear cablecurl ezcurl preacher inclinecurl ropehammer seatedtri skull machtri hacksquat smithsquat stepup lunge pullthrough hipthrust legpresscalf smithcalf dbcalf cablecrunch woodchop'.split(' '));
+const SIDE={deadbug:'per side',sidebridge:'per side',pallof:'per side',woodchop:'per side',sidebend:'per side',dbrow:'per side',split:'per leg',bulgarian:'per leg',stepup:'per leg',lunge:'per leg'};
+const TIME_RANGE={plank:[30,45],sidebridge:[20,30]},REP_RANGE={deadbug:[8,8],rollout:[6,10]};
+// a plan slot adjusted to the exercise actually performed: unit always, rep/second range only when the kind changes
+function fitSlot(l,id,keepRange){const wasT=(l.unit||'').startsWith('s'),isT=TIMEX.has(id),o=Object.assign({},l,{ex:id,unit:isT?(SIDE[id]?'s per side':'s'):(SIDE[id]||'')});
+ if(wasT!==isT){if(!keepRange)[o.lo,o.hi]=isT?TIME_RANGE[id]||[30,45]:REP_RANGE[id]||[8,12];if(isT)o.rir=null;else if(o.rir==null)o.rir=1}return o}
 const L=(ex,sets,lo,hi,rir,rest,extra)=>Object.assign({ex,sets,lo,hi,rir,rest},extra||{});
 const S={
 upper:{t:'Upper body',c:'--red',ink:'#fff',focus:'Chest, back, shoulders and arms. Heavier compound work for the upper half.',dur:75,wu:'up',cool:'up',
@@ -537,7 +549,7 @@ const DLET={upper:'U',lower:'L',active:'A',push:'P',pull:'P',legs:'L',rest:'R'};
 
 /* ---------- state ---------- */
 const KEY='ulppl-log-v1';
-const APP_VER='hs-v19 (3 Dec 2026)';
+const APP_VER='hs-v20 (4 Dec 2026)';
 const iso=d=>{const z=new Date(d);return z.getFullYear()+'-'+String(z.getMonth()+1).padStart(2,'0')+'-'+String(z.getDate()).padStart(2,'0')};
 const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const monday=d=>{const z=new Date(d);z.setHours(0,0,0,0);z.setDate(z.getDate()-((z.getDay()+6)%7));return z};
@@ -688,8 +700,8 @@ function lastFor(ex,beforeDs){
 const WSTEP=2.5,CSTEP=5;
 const wKind=id=>id==='assistpull'?'assist':/dumbbell|barbell|smith|ez bar|squat rack|bench press rack/i.test(EQ[id]||'')?'free':'stack';
 function usedW(id){const u=new Set();for(const d in st.logs){const a=st.logs[d].sets&&st.logs[d].sets[id];(a||[]).forEach(x=>{if(x&&x.d&&+x.w>0)u.add(+x.w)})}return[...u].sort((a,b)=>a-b)}
-function harderW(id,w){const k=wKind(id);if(!w)return 0;if(k==='free')return(Math.floor(w/WSTEP+1e-6)+1)*WSTEP;if(w%CSTEP===0)return k==='assist'?w-CSTEP:w+CSTEP;const u=usedW(id);return(k==='assist'?u.filter(x=>x<w).pop():u.find(x=>x>w))||0}
-function lighterW(id,w){const k=wKind(id);if(!w||k==='assist')return 0;const t=w*0.8;if(k==='free')return Math.max(WSTEP,Math.floor(t/WSTEP+1e-6)*WSTEP);if(w%CSTEP===0)return Math.max(CSTEP,Math.floor(t/CSTEP+1e-6)*CSTEP);return usedW(id).filter(x=>x<=t).pop()||0}
+function harderW(id,w){const k=wKind(id);if(!w||id==='dips')return 0;if(k==='free')return(Math.floor(w/WSTEP+1e-6)+1)*WSTEP;if(w%CSTEP===0)return k==='assist'?w-CSTEP:w+CSTEP;const u=usedW(id);return(k==='assist'?u.filter(x=>x<w).pop():u.find(x=>x>w))||0}
+function lighterW(id,w){const k=wKind(id);if(!w||k==='assist'||id==='dips')return 0;const t=w*0.8;if(k==='free')return Math.max(WSTEP,Math.floor(t/WSTEP+1e-6)*WSTEP);if(w%CSTEP===0)return Math.max(CSTEP,Math.floor(t/CSTEP+1e-6)*CSTEP);return usedW(id).filter(x=>x<=t).pop()||0}
 /* Warm-up sets: logged in lg.warm, never in lg.sets, so they do not count toward sets, XP, records or progression. */
 const WU_PLAN={1:[[.6,6]],2:[[.5,8],[.75,5]]},WU_REST=60;
 function warmW(id,W,f){const k=wKind(id);if(!W||k==='assist')return 0;const t=W*f;
@@ -980,7 +992,7 @@ const CHECK={
  dbbench:'Optional. Switch when getting heavy dumbbells (about 27.5–30 kg each) into position becomes the hardest part. Always use safety arms or a spotter.',
  split:'Switch when 2 × 12 per leg with 2 × 12.5 kg feels stable and balanced.',
  deadbug:'Switch when 3 × 10 per side is slow and your back never lifts, and you can plank 3 × 60 s.',
- plank:'Do not chase holds past 60 s. At 3 × 60 s, replace one plank set with ab rollouts.',
+ plank:'Do not chase holds past 60 s. At 3 × 60 s, move on to ab rollouts.',
  legpullin:'Switch when 3 × 15 is strict with no swing.'
 };
 
@@ -1059,11 +1071,11 @@ function backupSheet(){const el=document.getElementById('sheet'),txt=JSON.string
  <button class="btn ghost" style="width:100%" data-act="bk-copy">Copy as text</button>
  <textarea id="bktxt" readonly rows="4" style="width:100%;margin-top:10px;font:12px monospace">${esc(txt)}</textarea><p class="note" id="bkmsg" role="status"></p>
  <button class="big ghostbig" data-act="sheetclose">Close</button></div>`;el.classList.add('on');Sfx.play('open')}
-function swapSheet(ex,k){const lg=logOf(ui.date),cur=swapOf(lg,ex),opts=[[ex,'The planned exercise.']].concat(SWAP[ex]||[]);
+function swapSheet(ex,k){const lg=logOf(ui.date),cur=swapOf(lg,ex),opts=[[ex,'The planned exercise.']].concat(swapList(ex,ui.date));
  const used={};for(const d in st.logs){const s=st.logs[d].swap;if(s&&s[ex])used[s[ex]]=(used[s[ex]]||0)+1}
  const el=document.getElementById('sheet');
  el.innerHTML=`<div class="sheetbox" role="dialog" aria-modal="true" aria-labelledby="sheeth"><span class="syslabel">Swap</span><h2 id="sheeth">Machine taken?</h2><p class="note">Pick an exercise for the same muscles whose equipment is free. Sets, reps and rest stay the same. Each exercise keeps its own history, so progress tracking stays accurate.</p>
- <div class="swaplist">${opts.map(([id,note],i)=>{const e=EX[id],last=lastFor(id,ui.date);return `<button class="swapopt${id===cur?' cur':''}" data-act="pickswap" data-ex="${ex}" data-to="${id}" data-k="${esc(k)}">${img(id,0,'thumb','')}<span><b>${esc(e.n)}${id===ex?' <em>(planned)</em>':''}</b><small class="eq">${esc(EQ[id]||'')}</small><small>${esc(e.p.join(', '))}${note&&i?' · '+esc(note):''}</small>${used[id]&&id!==ex?`<small class="usedb">Used ${used[id]}× before</small>`:''}${!last&&id!==ex?'<small class="newx">New to you: set 1 finds the weight</small>':''}</span>${id===cur?'<i class="curtag">Now</i>':''}</button>`}).join('')}</div>
+ <div class="swaplist">${opts.map(([id,note],i)=>{const e=EX[id],last=lastFor(id,ui.date);return `<button class="swapopt${id===cur?' cur':''}" data-act="pickswap" data-ex="${ex}" data-to="${id}" data-k="${esc(k)}">${img(id,0,'thumb','')}<span><b>${esc(e.n)}${id===ex?' <em>(planned)</em>':''}</b><small class="eq">${esc(EQ[id]||'')}</small><small>${esc(e.p.join(', '))}${note&&i?' · '+esc(note):''}</small>${used[id]&&id!==ex?`<small class="usedb">Used ${used[id]}× before</small>`:''}${!last&&id!==ex?'<small class="newx">New to you: '+(BWX.has(id)?'learn the movement on set 1':'set 1 finds the weight')+'</small>':''}</span>${id===cur?'<i class="curtag">Now</i>':''}</button>`}).join('')}</div>
  <button class="big ghostbig" data-act="sheetclose">Cancel</button></div>`;
  el.classList.add('on');Sfx.play('open');setTimeout(()=>{const f=el.querySelector('.swapopt.cur')||el.querySelector('.swapopt');f&&f.focus()},60)}
 /* ---------- render: today ---------- */
@@ -1073,6 +1085,7 @@ const GLOSS={ // key per exercise card, so only the tapped card opens
  ss:['Superset','Two exercises done back to back with no rest in between. Do one set of the first exercise (A1), go straight to the second (A2), then rest. It saves time. Here the pair is biceps and triceps, which do not tire each other, so you lose no strength.'],
  rir:['In reserve (RIR)','How many more clean reps you could still do when you stop the set. "2 in reserve" means stop with about 2 reps left in the tank, not at failure. It is hard but safe.'],
  rest:['Rest','The pause after each set before the next one. The timer starts when you mark a set done. Long rests (2 to 2.5 min) for heavy lifts, short ones (1 min) for small muscles.'],
+ dblbw:['Progress without weight','You hit the top on every set. This exercise uses body weight only, so make it harder: lower slowly, pause at the top, or hold longer. If a level-up exists, the app offers it when you pass its checkpoint.'],
  dbl:['Add weight','Double progression: stay at the same weight until you hit the top reps on every set. When you do, add the smallest weight step next session. Your last session hit the top, so it is time.'],
  cp:['Checkpoint','A strength target that tells you when an exercise has become too easy. When you meet it, the app unlocks the next, harder exercise for your following session. You choose when to switch.'],
  deload:['Deload week','Every 9th week you do half the sets with lighter weights. Fatigue clears, joints recover and you come back stronger. It is planned, not a lost week.'],
@@ -1081,8 +1094,18 @@ const GLOSS={ // key per exercise card, so only the tapped card opens
  ramp:['Ramp-up sets','Light warm-up sets before the first compound exercise for a muscle. They have their own rows, and do not count toward sets, XP or records.']};
 const infoChip=(k,label,sc)=>`<button class="ichip" data-act="info" data-i="${sc}|${k}" aria-expanded="${!!ui.info[sc+'|'+k]}"><i aria-hidden="true">i</i>${esc(label||GLOSS[k][0])}</button>`;
 const infoBox=(sc,ks)=>ks.filter(k=>ui.info[sc+'|'+k]).map(k=>`<div class="infobox" role="note"><b>${esc(GLOSS[k][0])}</b><p>${esc(GLOSS[k][1])}</p></div>`).join('');
-const planOf=(dk,ds)=>{const S0=S[dk];if(!S0.lifts)return S0;const up=st.up||{},map=l=>{const u=up[l.ex];if(u&&u.at<=ds&&UP[l.ex])return Object.assign({},l,{ex:UP[l.ex].to,sets:UP[l.ex].sets,lo:UP[l.ex].lo,hi:UP[l.ex].hi,rir:UP[l.ex].rir,rest:UP[l.ex].rest,from:l.ex});return l};
+// follows the whole ladder (level-up of a level-up) and never puts one exercise in two slots of a day (they would share one set log)
+const planOf=(dk,ds)=>{const S0=S[dk];if(!S0.lifts)return S0;const up=st.up||{},used=new Set(S0.lifts.concat(S0.core||[]).map(l=>l.ex)),map=l=>{let cur=l.ex,from=null,U=null;
+ while(up[cur]&&up[cur].at<=ds&&UP[cur]&&!used.has(UP[cur].to)){U=UP[cur];from=cur;cur=U.to;used.add(cur)}
+ return U?fitSlot(Object.assign({},l,{sets:U.sets,lo:U.lo,hi:U.hi,rir:U.rir,rest:U.rest,from,root:l.ex}),cur,true):l};
  return Object.assign({},S0,{lifts:S0.lifts.map(map),core:(S0.core||[]).map(map)})};
+const slotsOf=ds=>{const p=planOf(dayKey(ds),ds);return(p.lifts||[]).concat(p.core||[])};
+// offer a level-up only if the next exercise is not already in that day's plan
+const canUp=(ex,ds)=>!!UP[ex]&&!slotsOf(ds).some(l=>l.ex===UP[ex].to);
+// swap choices for a slot: its own list (or, after a level-up, the original slot's list plus one step back), minus anything another slot already uses today
+function swapList(ex,ds){const all=slotsOf(ds),slot=all.find(l=>l.ex===ex)||{},lg=st.logs[ds],seen=new Set([ex]);
+ for(const l of all)if(l.ex!==ex){seen.add(l.ex);seen.add(swapOf(lg,l.ex))}
+ return (SWAP[ex]||SWAP[slot.root]||[]).concat(slot.from?[[slot.from,'One step back on the ladder.']]:[]).filter(([id])=>!seen.has(id)&&seen.add(id))}
 // next exercise on the ladder: sets, reps, rest and a starting hint
 const UP={goblet:{to:'bbsquat',sets:3,lo:6,hi:8,rir:2,rest:150,hint:'Start with the empty 20 kg bar for 3 × 8, then add weight.'},
  dbrdl:{to:'bbrdl',sets:3,lo:6,hi:8,rir:2,rest:150,hint:'Start light with the bar plus small plates, back flat.'},
@@ -1091,7 +1114,7 @@ const UP={goblet:{to:'bbsquat',sets:3,lo:6,hi:8,rir:2,rest:150,hint:'Start with 
  dbbench:{to:'bbbench',sets:3,lo:6,hi:8,rir:2,rest:150,hint:'Start with the empty bar and use the safety arms.'},
  split:{to:'bulgarian',sets:2,lo:8,hi:12,rir:2,rest:90,hint:'Start with bodyweight, then add dumbbells.'},
  deadbug:{to:'rollout',sets:3,lo:6,hi:10,rir:2,rest:60,hint:'Start from your knees with a short range.'},
- plank:{to:'rollout',sets:3,lo:6,hi:10,rir:2,rest:60,hint:'Replaces one plank set. Start from your knees with a short range.'},
+ plank:{to:'rollout',sets:3,lo:6,hi:10,rir:2,rest:60,hint:'Takes the place of the plank. Start from your knees with a short range.'},
  legpullin:{to:'hangknee',sets:3,lo:8,hi:12,rir:2,rest:60,hint:'Hang from the bar, knees up, no swing.'}};
 // machine-readable checkpoints: n sets of at least r reps (or seconds) at w kg or more; wbw = share of body weight; wmax = assistance limit
 const CP={goblet:{n:3,r:12,w:25,t:'3 sets of 12 at 25 kg or more'},dbrdl:{n:3,r:12,w:20,t:'3 sets of 12 at 20 kg or more per dumbbell'},closepd:{n:3,r:10,wbw:.75,t:'3 sets of 10 at 75% of your body weight'},
@@ -1104,32 +1127,32 @@ const cpMetOn=(ex,ds)=>{const c=CP[ex];if(!c)return false;const sets=(st.logs[ds
 const cpDate=ex=>{if(!CP[ex]||(st.up&&st.up[ex]))return null;return Object.keys(st.logs).sort().find(d=>cpMetOn(ex,d))||null};
 function partnerOf(l,ds){const dk=dayKey(ds),other=l.ss[0]+(l.ss[1]==='1'?'2':'1'),p=(S[dk].lifts||[]).find(x=>x.ss===other);return p?EX[swapOf(st.logs[ds],p.ex)]:null}
 function liftRow(l,i,ph,ds,log){
- const id=swapOf(log,l.ex),sw=id!==l.ex,L0=l;l=Object.assign({},l,{ex:id});
+ const id=swapOf(log,l.ex),sw=id!==l.ex,L0=l;l=sw?fitSlot(l,id):Object.assign({},l,{ex:id});
  const e=EX[id],n0=setsFor(l.sets,ph),rir=rirFor(l.rir,ph),k=L0.ex+'#'+i,open=ui.open[k];
  const preSw=sw?((log.sets&&log.sets[L0.ex])||[]).filter(x=>x&&x.d).length:0,n=Math.max(1,n0-preSw);
  const saved=(log.sets&&log.sets[id])||[];const last=lastFor(id,ds);
- const unit=l.unit||'';const isTime=unit.startsWith('s');const noW=isTime||['deadbug','legpullin','pushup','closepush','benchdip','revcrunch','legraise'].includes(id);
+ const unit=l.unit||'';const isTime=TIMEX.has(id);const noW=BWX.has(id),optW=OPTW.has(id);
  const reps=l.lo===l.hi?l.lo:l.lo+'–'+l.hi;
  const pn=l.ss?partnerOf(l,ds):null;
  const meta=`${n} × ${reps}${isTime?' s':''}${unit&&!isTime?' '+unit:''}${unit.includes('side')&&isTime?' per side':''}${l.rir!=null&&!isTime?', '+rir+' in reserve':''}${l.ss==='A1'?', no rest: go straight to '+(pn?pn.n:'the next exercise'):l.rest?', rest '+restTxt(l.rest):''}`;
  const cpd=CP[L0.ex]&&!sw?cpDate(L0.ex):null,up=UP[L0.ex];
  const cb=ui.cond&&ui.cond.gap>=14&&!isTime,lastW=last?Math.max(0,...last.sets.filter(x=>x.d).map(x=>+x.w||0)):0,rdy=ready(l,ph,ds)&&!cb&&lastW>0&&!noW,tryW=rdy?harderW(id,lastW):0,cbW=cb&&!noW?lighterW(id,lastW):0;
  const wHint=pw=>{const p=+pw||0;if(cb){if(!lastW)return pw||'';const c=lighterW(id,p||lastW);return c||''}if(tryW&&(!p||p===lastW))return tryW;return pw||''};
- const luOn=!!(cpd&&cpd<ds&&up&&!sw&&!(st.upLater&&st.upLater[L0.ex]===ds));
+ const luOn=!!(cpd&&cpd<ds&&up&&canUp(L0.ex,ds)&&!sw&&!(st.upLater&&st.upLater[L0.ex]===ds));
  let tags='';
  if(sw)tags+=`<span class="tag sw">Swapped from ${esc(EX[L0.ex].n)}${preSw?`: ${preSw} set${preSw>1?'s':''} already done there`:''}</span>`;
  if(l.ss)tags+=`<span class="tag ss">Superset ${l.ss==='A1'?'1 of 2':'2 of 2'}${pn?' with '+esc(pn.n):''}</span>`;
  if(luOn)tags+=`<span class="tag go">Level up ready</span>`;
  if(l.from)tags+=`<span class="tag go">Level-up from ${esc(EX[l.from].n)}</span>`;
- if(cpd&&cpd===ds&&up)tags+=`<span class="tag cpt">Checkpoint reached today. Level-up unlocks next session</span>`;
- if(rdy&&tryW)tags+=`<span class="tag go">${wKind(id)==='assist'?'Try '+tryW+' kg assistance':'Try '+tryW+' kg'}</span>`;else if(ready(l,ph,ds))tags+=`<span class="tag go">Hit the top last time: ${wKind(id)==='assist'?'use less assistance':wKind(id)==='stack'&&!noW?'add one plate':'add weight'}</span>`;
+ if(cpd&&cpd===ds&&up&&canUp(L0.ex,ds))tags+=`<span class="tag cpt">Checkpoint reached today. Level-up unlocks next session</span>`;
+ if(rdy&&tryW)tags+=`<span class="tag go">${wKind(id)==='assist'?'Try '+tryW+' kg assistance':'Try '+tryW+' kg'}</span>`;else if(ready(l,ph,ds))tags+=`<span class="tag go">Hit the top last time: ${noW?(isTime?'make the hold harder':'slow the reps down'):id==='dips'?'use less assistance or add reps':wKind(id)==='assist'?'use less assistance':wKind(id)==='stack'&&!optW?'add one plate':'add weight'}</span>`;
  if(cb&&!noW&&lastW)tags+=`<span class="tag cnd c-${ui.cond.state}">Comeback: ${cbW?'start near '+cbW+' kg':wKind(id)==='assist'?'use more assistance':'start about 20% lighter'}</span>`;
  if(last&&!isTime){const b=last.sets.filter(x=>x.d).map(x=>(x.w?x.w+'×':'')+x.r).join(', ');if(b)tags+=`<span class="tag">Last: ${esc(b)}</span>`}
- const chips=[l.ss?infoChip('ss','Superset?',k):'',(l.rir!=null&&!isTime)?infoChip('rir','In reserve?',k):'',(rdy||ready(l,ph,ds))?infoChip('dbl','Add weight?',k):'',(cpd&&cpd===ds)?infoChip('cp','Checkpoint?',k):''].filter(Boolean);
+ const chips=[l.ss?infoChip('ss','Superset?',k):'',(l.rir!=null&&!isTime)?infoChip('rir','In reserve?',k):'',(rdy||ready(l,ph,ds))?(noW?infoChip('dblbw','Progress how?',k):infoChip('dbl','Add weight?',k)):'',(cpd&&cpd===ds)?infoChip('cp','Checkpoint?',k):''].filter(Boolean);
  const luBlock=luOn?`<div class="levelup"><span class="syslabel">Level up ready</span><h3>${esc(EX[up.to].n)} is next</h3><p>You passed the checkpoint on ${esc(fmtD(cpd))} (${esc(CP[L0.ex].t)}). Step up when your form is clean on every rep.</p><p class="note">${esc(up.hint)}</p><div class="row2"><button class="btn" data-act="levelup" data-ex="${L0.ex}">Level up now</button><button class="btn ghost" data-act="uplater" data-ex="${L0.ex}">Not today</button></div><p class="note">The plan swaps to ${esc(EX[up.to].n)} from today. Your history stays under ${esc(EX[L0.ex].n)}.</p></div>`:'';
- const infos=(chips.length?`<div class="chiprow">${chips.join('')}</div>${infoBox(k,['ss','rir','dbl','cp'])}`:'');
- const swb=SWAP[L0.ex]?`<div class="swaprow"><button class="swapbtn" data-act="swapex" data-ex="${L0.ex}" data-k="${k}">${svgSwap}<span>${sw?'Swap again':'Machine taken? Swap'}</span></button>${sw?`<button class="linkbtn" data-act="unswap" data-ex="${L0.ex}" data-k="${k}">Back to ${esc(EX[L0.ex].n)}</button>`:''}</div>`:'';
- let rows=infos+swb+`<div class="setlbl"><span></span><span>${noW?'':'kg'}</span><span>${isTime?'seconds':'reps'}</span><span>done</span></div>`;
+ const infos=(chips.length?`<div class="chiprow">${chips.join('')}</div>${infoBox(k,['ss','rir','dbl','dblbw','cp'])}`:'');
+ const swb=swapList(L0.ex,ds).length||sw?`<div class="swaprow"><button class="swapbtn" data-act="swapex" data-ex="${L0.ex}" data-k="${k}">${svgSwap}<span>${sw?'Swap again':'Machine taken? Swap'}</span></button>${sw?`<button class="linkbtn" data-act="unswap" data-ex="${L0.ex}" data-k="${k}">Back to ${esc(EX[L0.ex].n)}</button>`:''}</div>`:'';
+ let rows=infos+swb+`<div class="setlbl"><span></span><span>${noW?'':optW?'kg (optional)':'kg'}</span><span>${isTime?'seconds':'reps'}</span><span>done</span></div>`;
  const wuN=noW?0:((log.wuN&&log.wuN[id])||l.wu||0),wuSaved=(log.warm&&log.warm[id])||[];
  /* before warm-up rows existed, set 1 was the light set: do not suggest it again as a working set */
  const old=wuN&&last&&!(st.logs[last.date].warm&&st.logs[last.date].warm[id]);
@@ -1144,7 +1167,7 @@ function liftRow(l,i,ph,ds,log){
  for(let s=0;s<n;s++){
   const v=saved[s]||{},pv=pvAt(s);
   rows+=`<div class="setrow"><label for="w-${k}-${s}">Set ${s+1}</label>
-  ${noW?`<span class="note" style="text-align:center">${isTime?'':'body weight'}</span>`:`<input id="w-${k}-${s}" inputmode="decimal" data-ex="${l.ex}" data-s="${s}" data-f="w" value="${esc(v.w)}" placeholder="${esc(wHint(pv.w)||'kg')}" aria-label="${esc(e.n)} set ${s+1} weight in kg">`}
+  ${noW?`<span class="note" style="text-align:center">${isTime?'':'body weight'}</span>`:`<input id="w-${k}-${s}" inputmode="decimal" data-ex="${l.ex}" data-s="${s}" data-f="w" value="${esc(v.w)}" placeholder="${esc(wHint(pv.w)||(optW?'body':'kg'))}" aria-label="${esc(e.n)} set ${s+1} weight in kg">`}
   <input inputmode="numeric" data-ex="${l.ex}" data-s="${s}" data-f="r" value="${esc(v.r)}" placeholder="${esc(pv.r||reps)}" aria-label="${esc(e.n)} set ${s+1} ${isTime?'seconds':'reps'}">
   <button class="done" data-act="done" data-ex="${l.ex}" data-s="${s}" data-rest="${l.rest||0}" aria-pressed="${!!v.d}" aria-label="Mark set ${s+1} done">${svgTick}</button></div>`;
  }
@@ -1221,7 +1244,6 @@ const CHEV='<svg class="chev" viewBox="0 0 24 24" width="22" height="22" fill="n
 const foldOpen=id=>!!(ui.fold['*']||ui.fold[id]);
 const fold=(id,title,hint,body)=>`<details class="card fold" data-fold="${id}"${foldOpen(id)?' open':''}><summary><h2>${title}</h2>${hint?`<small class="note">${hint}</small>`:''}${CHEV}</summary><div class="foldb">${body}</div></details>`;
 document.addEventListener('toggle',e=>{const d=e.target;if(!d||!d.matches||!d.matches('details.fold'))return;const id=d.dataset.fold;if(d.open)ui.fold[id]=1;else delete ui.fold[id];try{localStorage.setItem('hs-fold',JSON.stringify(ui.fold))}catch(_){}},true);
-const TIMEX=new Set(['plank']);
 // every logged exercise (by the id actually performed, swaps keep their own history) with its sessions
 function liftHistory(){const m={};for(const d of Object.keys(st.logs).sort()){const sets=st.logs[d].sets||{};for(const ex in sets){if(!EX[ex])continue;const done=(sets[ex]||[]).filter(x=>x&&x.d&&(+x.r||+x.w));if(!done.length)continue;(m[ex]=m[ex]||[]).push({d,sets:done})}}return m}
 const liftHasW=h=>h.some(s=>s.sets.some(x=>+x.w>0));
@@ -1436,7 +1458,7 @@ document.addEventListener('click',e=>{
   if(v.d){const g=updateHUD(),isPR=(g.dayPR[ui.date]||[]).some(p=>p.ex===ex&&p.w==v.w&&p.r==v.r);xpFloat(b,isPR?'+35 XP':'+10 XP');try{navigator.vibrate&&navigator.vibrate(isPR?[30,40,30]:20)}catch(e){}
    b.classList.remove('pulse');void b.offsetWidth;b.classList.add('pulse');
    const art=b.closest('.ex'),all=art?[...art.querySelectorAll('button.done')]:[],cleared=all.length&&all.every(x=>x.getAttribute('aria-pressed')==='true');
-   const cpr=(CP[ex]&&!(st.up&&st.up[ex])&&cpMetOn(ex,ui.date)&&cpDate(ex)===ui.date&&!lg.cpSeen?.[ex]);if(cpr){lg.cpSeen=lg.cpSeen||{};lg.cpSeen[ex]=1;save(ui.date);setTimeout(()=>{Sfx.play('pr');sysNote('Checkpoint reached',esc(EX[ex].n)+': level-up unlocks next session.','pr');render()},isPR?1800:300)}
+   const cpr=(CP[ex]&&canUp(ex,ui.date)&&!(st.up&&st.up[ex])&&cpMetOn(ex,ui.date)&&cpDate(ex)===ui.date&&!lg.cpSeen?.[ex]);if(cpr){lg.cpSeen=lg.cpSeen||{};lg.cpSeen[ex]=1;save(ui.date);setTimeout(()=>{Sfx.play('pr');sysNote('Checkpoint reached',esc(EX[ex].n)+': level-up unlocks next session.','pr');render()},isPR?1800:300)}
    if(isPR){Sfx.play('pr');sysNote(`${esc(v.w)} kg × ${esc(v.r)}`,`${esc(EX[ex].n)}: your best set yet. +25 XP`,'pr');if(art){art.classList.remove('prfx');void art.offsetWidth;art.classList.add('prfx')}}
    else if(cleared){Sfx.play('clear')}else Sfx.play('set');
    if(cleared&&art&&!st.noNext){const nx=art.nextElementSibling;if(nx&&nx.classList.contains('ex')&&!nx.classList.contains('open')){nx.classList.add('open');ui.open[nx.dataset.k]=true;const hd=nx.querySelector('.exhead');hd&&hd.setAttribute('aria-expanded','true')}}
@@ -1514,7 +1536,7 @@ document.addEventListener('submit',e=>{if(e.target.id!=='bodyf')return;e.prevent
  if(!d||(!w&&!wa))return;st.body=st.body.filter(x=>x.d!==d);st.body.push({d,w:w.replace(/[^\d.]/g,''),wa:wa.replace(/[^\d.]/g,'')});save('meta');render()});
 setInterval(()=>{const n=iso(new Date());if(ui.today!==n){const was=ui.today;ui.today=n;if(was&&ui.date===was){ui.date=n;if(ui.tab==='today')render()}}},60000);ui.today=iso(new Date());
 applyMode();render();
-if(/[?&]dev=1/.test(location.search))window.__hs={Sfx,rankFx,ui,render,sysNote,buildSummary,startTimer,tick};
+if(/[?&]dev=1/.test(location.search))window.__hs={Sfx,rankFx,ui,render,sysNote,buildSummary,startTimer,tick,d:{EX,EQ,S,SWAP,UP,planOf,dayKey,BWX,OPTW,LOADX,TIMEX,SIDE,parse,iso,st}};
 
 /* ---------- PWA ---------- */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
